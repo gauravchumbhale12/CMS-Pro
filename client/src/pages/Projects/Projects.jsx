@@ -17,17 +17,8 @@ function Projects() {
           padding: "30px",
         }}
       >
-        <Navbar />
 
-        <h1
-          style={{
-            color: "white",
-            marginTop: "30px",
-            marginBottom: "25px",
-          }}
-        >
-          📁 Project Management
-        </h1>
+        <Navbar />
 
         <ProjectReportTable />
 
@@ -37,4 +28,4 @@ function Projects() {
   );
 }
 
-export default Projects;  
+export default Projects;

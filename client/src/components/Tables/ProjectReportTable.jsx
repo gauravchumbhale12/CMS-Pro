@@ -119,7 +119,7 @@ const openProjectSheet = (project) => {
     <>
       <div className="report-box">
         <div className="toolbar">
-          <h2>Project Reports</h2>
+          <h2>📁 Project Management</h2>
 
           <div className="toolbar-right">
             <input

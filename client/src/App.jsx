@@ -13,7 +13,6 @@ import Tasks from "./pages/Tasks/Tasks";
 import Reports from "./pages/Reports/Reports";
 import Admins from "./pages/Admins/Admins";
 import Settings from "./pages/Settings/Settings";
-import ManufacturingTemplate from "./pages/ManufacturingTemplate/ManufacturingTemplate";
 
 import { useAuth } from "./context/AuthContext";
 
@@ -38,7 +37,6 @@ function ProtectedRoute({
   }
 
   return children;
-
 }
 
 function App() {
@@ -111,17 +109,6 @@ function App() {
           }
         />
 
-        {/* Manufacturing Template - Super Admin Only */}
-
-        <Route
-          path="/manufacturing-template"
-          element={
-            <ProtectedRoute superAdminOnly>
-              <ManufacturingTemplate />
-            </ProtectedRoute>
-          }
-        />
-
         {/* Admins */}
 
         <Route
@@ -156,7 +143,6 @@ function App() {
     </BrowserRouter>
 
   );
-
 }
 
 export default App;

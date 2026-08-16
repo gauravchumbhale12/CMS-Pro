@@ -27,16 +27,21 @@ function ProjectSheet() {
     toggleWork,
     deleteWork,
     updateWork,
+    updateRemark,
   } = useProjectWork();
 
   const [showAddWork, setShowAddWork] =
     useState(false);
 
   const [selectedSection, setSelectedSection] =
-    useState("BOM");
+    useState("");
 
   const [selectedWork, setSelectedWork] =
     useState(null);
+
+  // =========================
+  // Find Project
+  // =========================
 
   const project = projects.find(
     (item) => item.id === id
@@ -46,20 +51,133 @@ function ProjectSheet() {
 
     return (
       <div className="project-loading">
-        <h2>Loading Project...</h2>
+
+        <h2>
+          Loading Project...
+        </h2>
+
       </div>
     );
 
   }
 
-  const works = getProjectWorks(project.id);
+  // =========================
+  // Project Works
+  // =========================
 
-  const getSectionWorks = (section) =>
-    works.filter(
-      (item) => item.section === section
+  const works =
+    getProjectWorks(project.id);
+
+  // =========================
+  // Sections
+  // =========================
+
+  const sections = [
+
+    {
+      title: "Final Die Design Data",
+      icon: "📋",
+    },
+
+    {
+      title: "Mould Base Data",
+      icon: "🧱",
+    },
+
+    {
+      title: "BOM",
+      icon: "📦",
+    },
+
+    {
+      title: "Cylinders",
+      icon: "⚙️",
+    },
+
+    {
+      title: "2D DWG",
+      icon: "📐",
+    },
+
+    {
+      title: "Core Pins",
+      icon: "📍",
+    },
+
+    {
+      title: "P20 Parts",
+      icon: "🛠️",
+    },
+
+    {
+      title: "H13 Parts",
+      icon: "🔩",
+    },
+
+    {
+      title: "Coupler Order",
+      icon: "🔗",
+    },
+
+    {
+      title: "Cooling Item",
+      icon: "❄️",
+    },
+
+    {
+      title: "Ejector Pins",
+      icon: "📌",
+    },
+
+    {
+      title: "Allen Bolts",
+      icon: "🔩",
+    },
+
+    {
+      title: "Electrodes",
+      icon: "⚡",
+    },
+
+    {
+      title: "Wirecut Data",
+      icon: "✂️",
+    },
+
+    {
+      title: "Name Plates",
+      icon: "🏷️",
+    },
+
+    {
+      title: "Notes",
+      icon: "📝",
+    },
+
+  ];
+
+  // =========================
+  // Section Wise Works
+  // =========================
+
+  const getSectionWorks = (
+    section
+  ) => {
+
+    return works.filter(
+      (item) =>
+        item.section === section
     );
 
-  const handleSaveWork = async (work) => {
+  };
+
+  // =========================
+  // Add Work
+  // =========================
+
+  const handleSaveWork = async (
+    work
+  ) => {
 
     await addWork({
 
@@ -69,7 +187,8 @@ function ProjectSheet() {
 
       title: work.title,
 
-      description: work.description,
+      description:
+        work.description,
 
     });
 
@@ -77,14 +196,37 @@ function ProjectSheet() {
 
   };
 
+  // =========================
+  // Update Work
+  // =========================
+
   const handleUpdateWork = async (
     id,
     data
   ) => {
 
-    await updateWork(id, data);
+    await updateWork(
+      id,
+      data
+    );
 
     setSelectedWork(null);
+
+  };
+
+  // =========================
+  // Update Remark
+  // =========================
+
+  const handleUpdateRemark = async (
+    id,
+    remark
+  ) => {
+
+    await updateRemark(
+      id,
+      remark
+    );
 
   };
 
@@ -98,154 +240,223 @@ function ProjectSheet() {
 
         <Navbar />
 
+        {/* =========================
+            HEADER
+        ========================= */}
+
         <div className="sheet-header">
 
           <button
             className="back-btn"
-            onClick={() => navigate("/projects")}
+            onClick={() =>
+              navigate("/projects")
+            }
           >
             ← Back
           </button>
 
-          <h1>📋 Project Work Register</h1>
+          <div className="sheet-title">
+
+            <h1>
+              Project Work Register
+            </h1>
+
+            <p>
+              Manufacturing Project Management
+            </p>
+
+          </div>
 
         </div>
+
+        {/* =========================
+            PROJECT INFORMATION
+        ========================= */}
 
         <div className="project-info-card">
 
           <div className="info-box">
-            <span>Project</span>
-            <h3>{project.name}</h3>
+
+            <span>
+              Project
+            </span>
+
+            <h3>
+              {project.name}
+            </h3>
+
           </div>
 
           <div className="info-box">
-            <span>Customer</span>
-            <h3>{project.client}</h3>
+
+            <span>
+              Customer
+            </span>
+
+            <h3>
+              {project.client}
+            </h3>
+
           </div>
 
           <div className="info-box">
-            <span>Status</span>
-            <h3>{project.status}</h3>
+
+            <span>
+              Status
+            </span>
+
+            <h3
+              className={`status ${
+                project.status.toLowerCase()
+              }`}
+            >
+              {project.status}
+            </h3>
+
           </div>
 
           <div className="info-box">
-            <span>Start</span>
-            <h3>{project.start}</h3>
+
+            <span>
+              Start Date
+            </span>
+
+            <h3>
+              {project.start}
+            </h3>
+
           </div>
 
           <div className="info-box">
-            <span>End</span>
-            <h3>{project.end}</h3>
+
+            <span>
+              Delivery Date
+            </span>
+
+            <h3>
+              {project.end}
+            </h3>
+
           </div>
 
         </div>
-                {/* Sections */}
 
-        <SectionCard
-          title="BOM"
-          icon="📦"
-          works={getSectionWorks("BOM")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("BOM");
-            setShowAddWork(true);
-          }}
-        />
+        {/* =========================
+            PROJECT WORKS
+        ========================= */}
 
-        <SectionCard
-          title="Mould Base"
-          icon="🧱"
-          works={getSectionWorks("Mould Base")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("Mould Base");
-            setShowAddWork(true);
-          }}
-        />
+        <div className="project-work-title">
 
-        <SectionCard
-          title="Design"
-          icon="📐"
-          works={getSectionWorks("Design")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("Design");
-            setShowAddWork(true);
-          }}
-        />
+          <h2>
+            PROJECT WORKS
+          </h2>
 
-        <SectionCard
-          title="Manufacturing"
-          icon="⚙️"
-          works={getSectionWorks("Manufacturing")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("Manufacturing");
-            setShowAddWork(true);
-          }}
-        />
+          <span>
+            {works.length} Total Works
+          </span>
 
-        <SectionCard
-          title="Assembly"
-          icon="🔩"
-          works={getSectionWorks("Assembly")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("Assembly");
-            setShowAddWork(true);
-          }}
-        />
+        </div>
 
-        <SectionCard
-          title="Trial"
-          icon="🧪"
-          works={getSectionWorks("Trial")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("Trial");
-            setShowAddWork(true);
-          }}
-        />
+        {/* =========================
+            SECTIONS
+        ========================= */}
 
-        <SectionCard
-          title="Dispatch"
-          icon="🚚"
-          works={getSectionWorks("Dispatch")}
-          onToggle={toggleWork}
-          onEdit={setSelectedWork}
-          onDelete={deleteWork}
-          onAddWork={() => {
-            setSelectedSection("Dispatch");
-            setShowAddWork(true);
-          }}
-        />
+        {sections.map(
+          (section) => (
 
-        {showAddWork && (
-          <AddWork
-            defaultSection={selectedSection}
-            onClose={() => setShowAddWork(false)}
-            onSave={handleSaveWork}
-          />
+            <SectionCard
+
+              key={section.title}
+
+              title={section.title}
+
+              icon={section.icon}
+
+              works={
+                getSectionWorks(
+                  section.title
+                )
+              }
+
+              onToggle={
+                toggleWork
+              }
+
+              onEdit={
+                setSelectedWork
+              }
+
+              onDelete={
+                deleteWork
+              }
+
+              onAddWork={() => {
+
+                setSelectedSection(
+                  section.title
+                );
+
+                setShowAddWork(
+                  true
+                );
+
+              }}
+
+              onUpdateRemark={
+                handleUpdateRemark
+              }
+
+            />
+
+          )
         )}
 
-        {selectedWork && (
-          <EditWork
-            work={selectedWork}
-            onClose={() => setSelectedWork(null)}
-            onUpdate={handleUpdateWork}
+        {/* =========================
+            ADD WORK POPUP
+        ========================= */}
+
+        {showAddWork && (
+
+          <AddWork
+
+            defaultSection={
+              selectedSection
+            }
+
+            onClose={() =>
+              setShowAddWork(false)
+            }
+
+            onSave={
+              handleSaveWork
+            }
+
           />
+
+        )}
+
+        {/* =========================
+            EDIT WORK POPUP
+        ========================= */}
+
+        {selectedWork && (
+
+          <EditWork
+
+            work={
+              selectedWork
+            }
+
+            onClose={() =>
+              setSelectedWork(null)
+            }
+
+            onUpdate={
+              handleUpdateWork
+            }
+
+          />
+
         )}
 
       </div>

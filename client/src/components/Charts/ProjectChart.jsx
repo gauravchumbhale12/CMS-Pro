@@ -5,7 +5,9 @@ function ProjectChart() {
   const { projects } = useProject();
 
   const running = projects.filter(
-    (p) => p.status === "Running" || p.status === "In Progress"
+    (p) =>
+      p.status === "Running" ||
+      p.status === "In Progress"
   ).length;
 
   const completed = projects.filter(
@@ -18,74 +20,236 @@ function ProjectChart() {
 
   const total = projects.length;
 
-  return (
-    <div className="chart-box">
+  const getPercentage = (value) => {
+    if (total === 0) return 0;
 
-      <div className="chart-header">
-        <div>
-          <h2>📊 Project Analytics</h2>
-          <p>Live overview of project progress</p>
+    return Math.round((value / total) * 100);
+  };
+
+  return (
+    <div className="project-analytics">
+
+      {/* HEADER */}
+
+      <div className="analytics-header">
+
+        <div className="analytics-title">
+
+          <div className="analytics-icon">
+            📊
+          </div>
+
+          <div>
+            <h2>Project Analytics</h2>
+
+            <p>
+              Live overview of project progress
+            </p>
+          </div>
+
         </div>
 
-        <span className="total-projects">
+        <div className="analytics-total">
           {total} Projects
-        </span>
+        </div>
+
       </div>
 
-      <div className="progress-container">
 
-        <div className="progress-item">
+      {/* ANALYTICS CARDS */}
 
-          <div className="progress-label">
-            <span>🚀 Running</span>
-            <span>{running}</span>
+      <div className="analytics-grid">
+
+        {/* RUNNING */}
+
+        <div className="analytics-card analytics-running">
+
+          <div className="analytics-card-top">
+
+            <div className="analytics-status">
+
+              <div className="analytics-status-icon">
+                🚀
+              </div>
+
+              <div>
+                <h3>Running</h3>
+
+                <span>
+                  Active Projects
+                </span>
+              </div>
+
+            </div>
+
+            <strong>
+              {running}
+            </strong>
+
           </div>
 
-          <div className="bar">
+
+          <div className="analytics-bar">
+
             <div
-              className="running-bar"
+              className="analytics-bar-fill analytics-running-fill"
               style={{
-                width: `${total ? (running / total) * 100 : 0}%`,
+                width: `${getPercentage(running)}%`,
               }}
-            ></div>
+            />
+
+          </div>
+
+
+          <div className="analytics-footer">
+
+            <span>
+              Project Progress
+            </span>
+
+            <strong>
+              {getPercentage(running)}%
+            </strong>
+
           </div>
 
         </div>
 
-        <div className="progress-item">
 
-          <div className="progress-label">
-            <span>✅ Completed</span>
-            <span>{completed}</span>
+        {/* COMPLETED */}
+
+        <div className="analytics-card analytics-completed">
+
+          <div className="analytics-card-top">
+
+            <div className="analytics-status">
+
+              <div className="analytics-status-icon">
+                ✅
+              </div>
+
+              <div>
+                <h3>Completed</h3>
+
+                <span>
+                  Finished Projects
+                </span>
+              </div>
+
+            </div>
+
+            <strong>
+              {completed}
+            </strong>
+
           </div>
 
-          <div className="bar">
+
+          <div className="analytics-bar">
+
             <div
-              className="completed-bar"
+              className="analytics-bar-fill analytics-completed-fill"
               style={{
-                width: `${total ? (completed / total) * 100 : 0}%`,
+                width: `${getPercentage(completed)}%`,
               }}
-            ></div>
+            />
+
+          </div>
+
+
+          <div className="analytics-footer">
+
+            <span>
+              Project Progress
+            </span>
+
+            <strong>
+              {getPercentage(completed)}%
+            </strong>
+
           </div>
 
         </div>
 
-        <div className="progress-item">
 
-          <div className="progress-label">
-            <span>⏳ Pending</span>
-            <span>{pending}</span>
+        {/* PENDING */}
+
+        <div className="analytics-card analytics-pending">
+
+          <div className="analytics-card-top">
+
+            <div className="analytics-status">
+
+              <div className="analytics-status-icon">
+                ⏳
+              </div>
+
+              <div>
+                <h3>Pending</h3>
+
+                <span>
+                  Waiting Projects
+                </span>
+              </div>
+
+            </div>
+
+            <strong>
+              {pending}
+            </strong>
+
           </div>
 
-          <div className="bar">
+
+          <div className="analytics-bar">
+
             <div
-              className="pending-bar"
+              className="analytics-bar-fill analytics-pending-fill"
               style={{
-                width: `${total ? (pending / total) * 100 : 0}%`,
+                width: `${getPercentage(pending)}%`,
               }}
-            ></div>
+            />
+
           </div>
 
+
+          <div className="analytics-footer">
+
+            <span>
+              Project Progress
+            </span>
+
+            <strong>
+              {getPercentage(pending)}%
+            </strong>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      {/* SUMMARY */}
+
+      <div className="analytics-summary">
+
+        <div>
+          <span className="summary-dot analytics-dot-running"></span>
+          Running
+          <strong>{running}</strong>
+        </div>
+
+        <div>
+          <span className="summary-dot analytics-dot-completed"></span>
+          Completed
+          <strong>{completed}</strong>
+        </div>
+
+        <div>
+          <span className="summary-dot analytics-dot-pending"></span>
+          Pending
+          <strong>{pending}</strong>
         </div>
 
       </div>

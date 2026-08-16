@@ -19,14 +19,12 @@ function Sidebar() {
           reports: true,
           admins: true,
           settings: true,
-          template: true,
         }
       : currentUser.permissions || {
           dashboard: true,
         };
 
   return (
-
     <aside className="sidebar">
 
       {/* =========================
@@ -43,7 +41,7 @@ function Sidebar() {
 
         <h2>Company</h2>
 
-        <p>Management System</p>
+        <p>Company Management</p>
 
       </div>
       */}
@@ -55,75 +53,44 @@ function Sidebar() {
       <nav>
 
         {permissions.dashboard && (
-          <NavLink
-            to="/dashboard"
-            className="menu"
-          >
+          <NavLink to="/dashboard" className="menu">
             <span className="menu-icon">🏠</span>
             <span>Dashboard</span>
           </NavLink>
         )}
 
         {permissions.projects && (
-          <NavLink
-            to="/projects"
-            className="menu"
-          >
+          <NavLink to="/projects" className="menu">
             <span className="menu-icon">📁</span>
             <span>Projects</span>
           </NavLink>
         )}
 
         {permissions.tasks && (
-          <NavLink
-            to="/tasks"
-            className="menu"
-          >
+          <NavLink to="/tasks" className="menu">
             <span className="menu-icon">✅</span>
             <span>Tasks</span>
           </NavLink>
         )}
 
         {permissions.reports && (
-          <NavLink
-            to="/reports"
-            className="menu"
-          >
+          <NavLink to="/reports" className="menu">
             <span className="menu-icon">📊</span>
             <span>Reports</span>
           </NavLink>
         )}
 
-        {/* Manufacturing Template - Super Admin Only */}
-
-        {permissions.template && (
-          <NavLink
-            to="/manufacturing-template"
-            className="menu"
-          >
-            <span className="menu-icon">🏭</span>
-            <span>Manufacturing Template</span>
-          </NavLink>
-        )}
-
         {permissions.admins && (
-          <NavLink
-            to="/admins"
-            className="menu"
-          >
+          <NavLink to="/admins" className="menu">
             <span className="menu-icon">
               <FaUsersCog />
             </span>
-
             <span>Admins</span>
           </NavLink>
         )}
 
         {permissions.settings && (
-          <NavLink
-            to="/settings"
-            className="menu"
-          >
+          <NavLink to="/settings" className="menu">
             <span className="menu-icon">⚙️</span>
             <span>Settings</span>
           </NavLink>
@@ -132,7 +99,6 @@ function Sidebar() {
       </nav>
 
     </aside>
-
   );
 
 }

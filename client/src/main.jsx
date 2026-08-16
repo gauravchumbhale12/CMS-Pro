@@ -11,42 +11,51 @@ import { AuthProvider } from "./context/AuthContext";
 import { TemplateProvider } from "./context/TemplateContext";
 import { ProjectProvider } from "./context/ProjectContext";
 import { ProjectWorkProvider } from "./context/ProjectWorkContext";
+import { SubWorkProvider } from "./context/SubWorkContext";
 import { TaskProvider } from "./context/TaskContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { ThemeProvider } from "./context/ThemeContext";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
-  <AdminProvider>
+  <React.StrictMode>
 
-    <AuthProvider>
+    <AdminProvider>
 
-      <TemplateProvider>
+      <AuthProvider>
 
-        <ProjectProvider>
+        <TemplateProvider>
 
-          <ProjectWorkProvider>
+          <ProjectProvider>
 
-            <TaskProvider>
+            <ProjectWorkProvider>
 
-              <NotificationProvider>
+              <SubWorkProvider>
 
-                <ThemeProvider>
+                <TaskProvider>
 
-                  <App />
+                  <NotificationProvider>
 
-                </ThemeProvider>
+                    <ThemeProvider>
 
-              </NotificationProvider>
+                      <App />
 
-            </TaskProvider>
+                    </ThemeProvider>
 
-          </ProjectWorkProvider>
+                  </NotificationProvider>
 
-        </ProjectProvider>
+                </TaskProvider>
 
-      </TemplateProvider>
+              </SubWorkProvider>
 
-    </AuthProvider>
+            </ProjectWorkProvider>
 
-  </AdminProvider>
+          </ProjectProvider>
+
+        </TemplateProvider>
+
+      </AuthProvider>
+
+    </AdminProvider>
+
+  </React.StrictMode>
 );

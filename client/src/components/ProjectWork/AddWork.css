@@ -1,175 +1,280 @@
-.work-popup{
-    position:fixed;
-    top:0;
-    left:0;
-    width:100%;
-    height:100%;
-    background:rgba(0,0,0,.65);
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    z-index:9999;
-    backdrop-filter:blur(5px);
+/* =========================================
+   ADD WORK POPUP - PART 1
+   ========================================= */
+
+.work-popup {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 999;
+  animation: fadeIn 0.25s ease;
 }
 
-.work-modal{
-    width:520px;
-    background:#1e293b;
-    border:1px solid #334155;
-    border-radius:16px;
-    padding:30px;
-    box-shadow:0 15px 40px rgba(0,0,0,.45);
-    animation:popup .25s ease;
+.work-modal {
+  width: 500px;
+  max-width: 95%;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  animation: popup 0.25s ease;
 }
 
-@keyframes popup{
-
-    from{
-        opacity:0;
-        transform:scale(.9);
-    }
-
-    to{
-        opacity:1;
-        transform:scale(1);
-    }
-
+.work-modal h2 {
+  margin: 0 0 25px;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 700;
 }
 
-.work-modal h2{
-    color:white;
-    margin-bottom:25px;
-    text-align:center;
-    font-size:26px;
+.work-modal label {
+  display: block;
+  margin-top: 18px;
+  margin-bottom: 8px;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
 }
+
+/* ================================
+   Section Box
+================================ */
+
+.selected-section {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  color: #38bdf8;
+  font-size: 15px;
+  font-weight: 600;
+  box-sizing: border-box;
+  transition: all 0.25s ease;
+}
+
+.selected-section:hover {
+  border-color: #3b82f6;
+}
+
+/* ================================
+   Inputs
+================================ */
 
 .work-modal input,
-.work-modal textarea{
-
-    width:100%;
-
-    background:#0f172a;
-
-    color:white;
-
-    border:1px solid #334155;
-
-    border-radius:10px;
-
-    padding:14px;
-
-    margin-bottom:18px;
-
-    font-size:15px;
-
-    outline:none;
-
-}
-.work-modal select{
-
-    width:100%;
-
-    background:#0f172a;
-
-    color:white;
-
-    border:1px solid #334155;
-
-    border-radius:10px;
-
-    padding:14px;
-
-    margin-bottom:18px;
-
-    outline:none;
-
+.work-modal textarea {
+  width: 100%;
+  background: #334155;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  padding: 13px 15px;
+  color: white;
+  font-size: 15px;
+  outline: none;
+  box-sizing: border-box;
+  transition: all 0.25s ease;
 }
 
-.work-modal select:focus{
-
-    border-color:#3b82f6;
-
+.work-modal input::placeholder,
+.work-modal textarea::placeholder {
+  color: #94a3b8;
 }
 
 .work-modal input:focus,
-.work-modal textarea:focus{
+.work-modal textarea:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
 
-    border-color:#3b82f6;
+.work-modal textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+/* =========================================
+   BUTTONS
+========================================= */
+
+.popup-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.cancel-btn,
+.save-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 24px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.cancel-btn {
+  background: #475569;
+  color: #ffffff;
+}
+
+.cancel-btn:hover {
+  background: #334155;
+}
+
+.save-btn {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.save-btn:hover {
+  background: #1d4ed8;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+}
+
+.save-btn:active,
+.cancel-btn:active {
+  transform: scale(0.98);
+}
+
+/* =========================================
+   SCROLLBAR
+========================================= */
+
+.work-modal textarea::-webkit-scrollbar {
+  width: 8px;
+}
+
+.work-modal textarea::-webkit-scrollbar-track {
+  background: #1e293b;
+  border-radius: 10px;
+}
+
+.work-modal textarea::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 10px;
+}
+
+.work-modal textarea::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+/* =========================================
+   ANIMATIONS
+========================================= */
+
+@keyframes popup {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+
+  .work-modal {
+    width: 92%;
+    padding: 22px;
+  }
+
+  .work-modal h2 {
+    font-size: 24px;
+  }
+
+  .selected-section {
+    font-size: 14px;
+  }
+
+  .work-modal input,
+  .work-modal textarea {
+    font-size: 14px;
+  }
+
+  .popup-buttons {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cancel-btn,
+  .save-btn {
+    width: 100%;
+  }
 
 }
 
-.work-modal textarea{
+/* =========================================
+   SMALL MOBILE
+========================================= */
 
-    resize:vertical;
+@media (max-width: 480px) {
 
-    min-height:120px;
+  .work-modal {
+    padding: 18px;
+    border-radius: 14px;
+  }
 
-}
+  .work-modal h2 {
+    font-size: 22px;
+  }
 
-.popup-buttons{
+  .work-modal label {
+    font-size: 13px;
+  }
 
-    display:flex;
+  .selected-section {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
 
-    justify-content:flex-end;
-
-    gap:15px;
-
-    margin-top:20px;
-
-}
-
-.save-btn{
-
-    background:#22c55e;
-
-    color:white;
-
-    border:none;
-
-    padding:12px 24px;
-
-    border-radius:10px;
-
-    cursor:pointer;
-
-    font-size:15px;
-
-    font-weight:600;
-
-    transition:.3s;
+  .work-modal input,
+  .work-modal textarea {
+    padding: 11px 12px;
+  }
 
 }
 
-.save-btn:hover{
+/* =========================================
+   OPTIONAL SMOOTH EFFECTS
+========================================= */
 
-    background:#16a34a;
-
+.work-modal * {
+  transition: color .2s ease,
+              background-color .2s ease,
+              border-color .2s ease;
 }
 
-.cancel-btn{
-
-    background:#ef4444;
-
-    color:white;
-
-    border:none;
-
-    padding:12px 24px;
-
-    border-radius:10px;
-
-    cursor:pointer;
-
-    font-size:15px;
-
-    font-weight:600;
-
-    transition:.3s;
-
+.work-modal input:hover,
+.work-modal textarea:hover {
+  border-color: #64748b;
 }
 
-.cancel-btn:hover{
-
-    background:#dc2626;
-
+.work-modal input:focus:hover,
+.work-modal textarea:focus:hover {
+  border-color: #3b82f6;
 }

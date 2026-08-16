@@ -8,12 +8,12 @@ import {
 import {
   collection,
   addDoc,
+  updateDoc,
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
-  updateDoc,
+  orderBy,
 } from "firebase/firestore";
 
 import { db } from "../firebase/firebase";
@@ -21,133 +21,148 @@ import { db } from "../firebase/firebase";
 const TemplateContext = createContext();
 
 export function TemplateProvider({ children }) {
+  const [sections, setSections] = useState([]);
+  const [points, setPoints] = useState([]);
 
-  const [templates, setTemplates] = useState([]);
+  // ===========================
+  // Sections Realtime
+  // ===========================
 
   useEffect(() => {
-
     const q = query(
-
-      collection(db,"workTemplates"),
-
-      orderBy("section","asc")
-
+      collection(db, "templateSections"),
+      orderBy("order", "asc")
     );
 
-    const unsubscribe = onSnapshot(q,(snapshot)=>{
-
-      const data = snapshot.docs.map(item=>({
-
-        id:item.id,
-
-        ...item.data(),
-
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
       }));
 
-      setTemplates(data);
-
+      setSections(data);
     });
 
-    return ()=>unsubscribe();
+    return () => unsubscribe();
+  }, []);
 
-  },[]);
+  // ===========================
+  // Points Realtime
+  // ===========================
 
-  // Add Template Point
-  const addTemplate = async (template) => {
-
-    try {
-
-      await addDoc(collection(db, "workTemplates"), {
-
-        section: template.section,
-
-        title: template.title,
-
-        order: template.order || 0,
-
-        createdAt: Date.now(),
-
-      });
-
-    } catch (err) {
-
-      console.log(err);
-
-    }
-
-  };
-
-  // Update Template
-  const updateTemplate = async (id, data) => {
-
-    try {
-
-      await updateDoc(
-        doc(db, "workTemplates", id),
-        data
-      );
-
-    } catch (err) {
-
-      console.log(err);
-
-    }
-
-  };
-
-  // Delete Template
-  const deleteTemplate = async (id) => {
-
-    if (!window.confirm("Delete this template point?"))
-      return;
-
-    try {
-
-      await deleteDoc(
-        doc(db, "workTemplates", id)
-      );
-
-    } catch (err) {
-
-      console.log(err);
-
-    }
-
-  };
-
-  // Get Points By Section
-  const getSectionPoints = (section) => {
-
-    return templates.filter(
-      (item) => item.section === section
+  useEffect(() => {
+    const q = query(
+      collection(db, "templatePoints"),
+      orderBy("order", "asc")
     );
 
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+
+      setPoints(data);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // ===========================
+  // SECTION CRUD
+  // ===========================
+
+  const addSection = async (section) => {
+    await addDoc(collection(db, "templateSections"), {
+      name: section.name,
+      icon: section.icon,
+      order: Number(section.order),
+      createdAt: Date.now(),
+    });
+  };
+
+  const updateSection = async (section) => {
+    await updateDoc(
+      doc(db, "templateSections", section.id),
+      {
+        name: section.name,
+        icon: section.icon,
+        order: Number(section.order),
+      }
+    );
+  };
+
+  const deleteSection = async (id) => {
+    if (!window.confirm("Delete Section?")) return;
+
+    await deleteDoc(
+      doc(db, "templateSections", id)
+    );
+  };
+
+  // ===========================
+  // POINT CRUD
+  // ===========================
+
+  const addPoint = async (point) => {
+    await addDoc(collection(db, "templatePoints"), {
+      sectionId: point.sectionId,
+      title: point.title,
+      options: point.options || [],
+      order: Number(point.order),
+      createdAt: Date.now(),
+    });
+  };
+
+  const updatePoint = async (point) => {
+    await updateDoc(
+      doc(db, "templatePoints", point.id),
+      {
+        title: point.title,
+        options: point.options,
+        order: Number(point.order),
+      }
+    );
+  };
+
+  const deletePoint = async (id) => {
+    if (!window.confirm("Delete Point?")) return;
+
+    await deleteDoc(
+      doc(db, "templatePoints", id)
+    );
+  };
+
+  // ===========================
+  // Helpers
+  // ===========================
+
+  const getPointsBySection = (sectionId) => {
+    return points.filter(
+      (item) => item.sectionId === sectionId
+    );
   };
 
   return (
-
     <TemplateContext.Provider
       value={{
+        sections,
+        points,
 
-        templates,
+        addSection,
+        updateSection,
+        deleteSection,
 
-        addTemplate,
+        addPoint,
+        updatePoint,
+        deletePoint,
 
-        updateTemplate,
-
-        deleteTemplate,
-
-        getSectionPoints,
-
+        getPointsBySection,
       }}
     >
-
       {children}
-
     </TemplateContext.Provider>
-
   );
-
 }
 
 export const useTemplate = () =>

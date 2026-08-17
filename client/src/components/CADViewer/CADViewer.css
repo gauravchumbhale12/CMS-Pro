@@ -1,0 +1,222 @@
+/* =========================================
+   CAD VIEWER
+========================================= */
+
+.cad-viewer {
+  position: relative;
+
+  width: 100%;
+  height: 560px;
+
+  overflow: hidden;
+
+  background: #020617;
+
+  border-radius: 14px;
+}
+
+
+/* =========================================
+   3D CANVAS
+========================================= */
+
+.cad-viewer canvas {
+  display: block;
+
+  width: 100% !important;
+  height: 100% !important;
+}
+
+
+/* =========================================
+   EMPTY VIEWER
+========================================= */
+
+.viewer-empty {
+  position: absolute;
+
+  inset: 0;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  justify-content: center;
+
+  text-align: center;
+
+  padding: 30px;
+
+  box-sizing: border-box;
+
+  background:
+    radial-gradient(
+      circle at center,
+      rgba(30, 64, 175, 0.10),
+      transparent 55%
+    );
+}
+
+
+.empty-icon {
+  width: 72px;
+  height: 72px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  margin-bottom: 18px;
+
+  border-radius: 18px;
+
+  background: #0f172a;
+
+  border: 1px solid #263653;
+
+  font-size: 34px;
+}
+
+
+.viewer-empty h3 {
+  margin: 0 0 8px;
+
+  color: #f8fafc;
+
+  font-size: 20px;
+
+  font-weight: 700;
+}
+
+
+.viewer-empty p {
+  max-width: 420px;
+
+  margin: 0;
+
+  color: #64748b;
+
+  font-size: 14px;
+
+  line-height: 1.6;
+}
+
+
+/* =========================================
+   VIEWER CONTROLS
+========================================= */
+
+.viewer-controls {
+  position: absolute;
+
+  left: 18px;
+  bottom: 18px;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 9px 13px;
+
+  background: rgba(2, 6, 23, 0.88);
+
+  border: 1px solid #263653;
+
+  border-radius: 10px;
+
+  color: #94a3b8;
+
+  font-size: 12px;
+
+  backdrop-filter: blur(8px);
+
+  z-index: 5;
+}
+
+
+.viewer-controls span {
+  white-space: nowrap;
+}
+
+
+/* =========================================
+   VIEWER LOADING
+========================================= */
+
+.viewer-loading {
+  position: absolute;
+
+  inset: 0;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(2, 6, 23, 0.75);
+
+  color: #60a5fa;
+
+  font-size: 15px;
+
+  font-weight: 600;
+
+  z-index: 10;
+}
+
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1100px) {
+
+  .cad-viewer {
+    height: 500px;
+  }
+
+}
+
+
+@media (max-width: 768px) {
+
+  .cad-viewer {
+    height: 430px;
+  }
+
+
+  .viewer-controls {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+
+    justify-content: center;
+
+    flex-wrap: wrap;
+
+    gap: 7px;
+
+    padding: 8px;
+
+  }
+
+}
+
+
+@media (max-width: 480px) {
+
+  .cad-viewer {
+    height: 360px;
+  }
+
+
+  .viewer-controls {
+    font-size: 10px;
+  }
+
+}

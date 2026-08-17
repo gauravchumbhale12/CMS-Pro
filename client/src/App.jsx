@@ -5,16 +5,30 @@ import {
   Navigate,
 } from "react-router-dom";
 
+// ==========================================
+// PAGES
+// ==========================================
+
 import Login from "./pages/Login/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Projects from "./pages/Projects/Projects";
 import ProjectSheet from "./pages/ProjectSheet/ProjectSheet";
 import Tasks from "./pages/Tasks/Tasks";
 import Reports from "./pages/Reports/Reports";
+import CADAnalysis from "./pages/CADAnalysis/CADAnalysis";
 import Admins from "./pages/Admins/Admins";
 import Settings from "./pages/Settings/Settings";
 
+// ==========================================
+// AUTH
+// ==========================================
+
 import { useAuth } from "./context/AuthContext";
+
+
+// ==========================================
+// PROTECTED ROUTE
+// ==========================================
 
 function ProtectedRoute({
   children,
@@ -23,21 +37,49 @@ function ProtectedRoute({
 
   const { currentUser } = useAuth();
 
-  // Login नसल्यास Login Page
+
+  // ----------------------------------------
+  // USER NOT LOGGED IN
+  // ----------------------------------------
+
   if (!currentUser) {
-    return <Navigate to="/" replace />;
+
+    return (
+      <Navigate
+        to="/"
+        replace
+      />
+    );
+
   }
 
-  // फक्त Super Admin ला Access
+
+  // ----------------------------------------
+  // SUPER ADMIN ONLY
+  // ----------------------------------------
+
   if (
     superAdminOnly &&
     currentUser.role !== "Super Admin"
   ) {
-    return <Navigate to="/dashboard" replace />;
+
+    return (
+      <Navigate
+        to="/dashboard"
+        replace
+      />
+    );
+
   }
+
 
   return children;
 }
+
+
+// ==========================================
+// APP
+// ==========================================
 
 function App() {
 
@@ -47,95 +89,181 @@ function App() {
 
       <Routes>
 
-        {/* Login */}
+
+        {/* ==================================
+            LOGIN
+        ================================== */}
 
         <Route
           path="/"
-          element={<Login />}
+          element={
+            <Login />
+          }
         />
 
-        {/* Dashboard */}
+
+        {/* ==================================
+            DASHBOARD
+        ================================== */}
 
         <Route
           path="/dashboard"
           element={
+
             <ProtectedRoute>
+
               <Dashboard />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Projects */}
+
+        {/* ==================================
+            PROJECTS
+        ================================== */}
 
         <Route
           path="/projects"
           element={
+
             <ProtectedRoute>
+
               <Projects />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Project Sheet */}
+
+        {/* ==================================
+            PROJECT SHEET
+        ================================== */}
 
         <Route
           path="/project-sheet/:id"
           element={
+
             <ProtectedRoute>
+
               <ProjectSheet />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Tasks */}
+
+        {/* ==================================
+            TASKS
+        ================================== */}
 
         <Route
           path="/tasks"
           element={
+
             <ProtectedRoute>
+
               <Tasks />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Reports */}
+
+        {/* ==================================
+            REPORTS
+        ================================== */}
 
         <Route
           path="/reports"
           element={
+
             <ProtectedRoute>
+
               <Reports />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Admins */}
+
+        {/* ==================================
+            CAD ANALYSIS
+        ================================== */}
+
+        <Route
+          path="/cad-analysis"
+          element={
+
+            <ProtectedRoute>
+
+              <CADAnalysis />
+
+            </ProtectedRoute>
+
+          }
+        />
+
+
+        {/* ==================================
+            ADMINS
+            SUPER ADMIN ONLY
+        ================================== */}
 
         <Route
           path="/admins"
           element={
-            <ProtectedRoute superAdminOnly>
+
+            <ProtectedRoute
+              superAdminOnly={true}
+            >
+
               <Admins />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Settings */}
+
+        {/* ==================================
+            SETTINGS
+            SUPER ADMIN ONLY
+        ================================== */}
 
         <Route
           path="/settings"
           element={
-            <ProtectedRoute superAdminOnly>
+
+            <ProtectedRoute
+              superAdminOnly={true}
+            >
+
               <Settings />
+
             </ProtectedRoute>
+
           }
         />
 
-        {/* Invalid Route */}
+
+        {/* ==================================
+            INVALID ROUTE
+        ================================== */}
 
         <Route
           path="*"
-          element={<Navigate to="/" replace />}
+          element={
+            <Navigate
+              to="/"
+              replace
+            />
+          }
         />
 
       </Routes>
@@ -144,5 +272,6 @@ function App() {
 
   );
 }
+
 
 export default App;

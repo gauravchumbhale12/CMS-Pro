@@ -17,11 +17,13 @@ function Sidebar() {
           projects: true,
           tasks: true,
           reports: true,
+          cadAnalysis: true,
           admins: true,
           settings: true,
         }
       : currentUser.permissions || {
           dashboard: true,
+          cadAnalysis: true,
         };
 
   return (
@@ -46,53 +48,137 @@ function Sidebar() {
       </div>
       */}
 
+
       {/* =========================
           NAVIGATION
       ========================= */}
 
       <nav>
 
+        {/* DASHBOARD */}
+
         {permissions.dashboard && (
-          <NavLink to="/dashboard" className="menu">
-            <span className="menu-icon">🏠</span>
-            <span>Dashboard</span>
+          <NavLink
+            to="/dashboard"
+            className="menu"
+          >
+            <span className="menu-icon">
+              🏠
+            </span>
+
+            <span>
+              Dashboard
+            </span>
           </NavLink>
         )}
+
+
+        {/* PROJECTS */}
 
         {permissions.projects && (
-          <NavLink to="/projects" className="menu">
-            <span className="menu-icon">📁</span>
-            <span>Projects</span>
+          <NavLink
+            to="/projects"
+            className="menu"
+          >
+            <span className="menu-icon">
+              📁
+            </span>
+
+            <span>
+              Projects
+            </span>
           </NavLink>
         )}
+
+
+        {/* TASKS */}
 
         {permissions.tasks && (
-          <NavLink to="/tasks" className="menu">
-            <span className="menu-icon">✅</span>
-            <span>Tasks</span>
+          <NavLink
+            to="/tasks"
+            className="menu"
+          >
+            <span className="menu-icon">
+              ✅
+            </span>
+
+            <span>
+              Tasks
+            </span>
           </NavLink>
         )}
+
+
+        {/* REPORTS */}
 
         {permissions.reports && (
-          <NavLink to="/reports" className="menu">
-            <span className="menu-icon">📊</span>
-            <span>Reports</span>
+          <NavLink
+            to="/reports"
+            className="menu"
+          >
+            <span className="menu-icon">
+              📊
+            </span>
+
+            <span>
+              Reports
+            </span>
           </NavLink>
         )}
 
+
+        {/* =========================
+            CAD ANALYSIS
+        ========================= */}
+
+        {permissions.cadAnalysis && (
+          <NavLink
+            to="/cad-analysis"
+            className="menu"
+          >
+            <span className="menu-icon">
+              📐
+            </span>
+
+            <span>
+              CAD Analysis
+            </span>
+          </NavLink>
+        )}
+
+
+        {/* ADMINS */}
+
         {permissions.admins && (
-          <NavLink to="/admins" className="menu">
+          <NavLink
+            to="/admins"
+            className="menu"
+          >
             <span className="menu-icon">
               <FaUsersCog />
             </span>
-            <span>Admins</span>
+
+            <span>
+              Admins
+            </span>
           </NavLink>
         )}
 
+
+        {/* SETTINGS */}
+
         {permissions.settings && (
-          <NavLink to="/settings" className="menu">
-            <span className="menu-icon">⚙️</span>
-            <span>Settings</span>
+          <NavLink
+            to="/settings"
+            className="menu"
+          >
+            <span className="menu-icon">
+              ⚙️
+            </span>
+
+            <span>
+              Settings
+            </span>
           </NavLink>
         )}
 
@@ -100,7 +186,6 @@ function Sidebar() {
 
     </aside>
   );
-
 }
 
 export default Sidebar;

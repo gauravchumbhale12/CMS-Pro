@@ -14,9 +14,7 @@ import { useProject } from "../../context/ProjectContext";
 import { useProjectWork } from "../../context/ProjectWorkContext";
 
 function ProjectSheet() {
-
   const navigate = useNavigate();
-
   const { id } = useParams();
 
   const { projects } = useProject();
@@ -30,50 +28,43 @@ function ProjectSheet() {
     updateRemark,
   } = useProjectWork();
 
-  const [showAddWork, setShowAddWork] =
-    useState(false);
+  const [showAddWork, setShowAddWork] = useState(false);
 
-  const [selectedSection, setSelectedSection] =
-    useState("");
+  const [selectedSection, setSelectedSection] = useState("");
 
-  const [selectedWork, setSelectedWork] =
-    useState(null);
+  const [selectedWork, setSelectedWork] = useState(null);
 
-  // =========================
-  // Find Project
-  // =========================
+  // ==========================================
+  // FIND PROJECT
+  // ==========================================
 
   const project = projects.find(
-    (item) => item.id === id
+    (item) => String(item.id) === String(id)
   );
 
-  if (!project) {
+  // ==========================================
+  // PROJECT NOT FOUND / LOADING
+  // ==========================================
 
+  if (!project) {
     return (
       <div className="project-loading">
-
-        <h2>
-          Loading Project...
-        </h2>
-
+        <h2>Loading Project...</h2>
       </div>
     );
-
   }
 
-  // =========================
-  // Project Works
-  // =========================
+  // ==========================================
+  // PROJECT WORKS
+  // ==========================================
 
-  const works =
-    getProjectWorks(project.id);
+  const works = getProjectWorks(project.id);
 
-  // =========================
-  // Sections
-  // =========================
+  // ==========================================
+  // PROJECT SECTIONS
+  // ==========================================
 
   const sections = [
-
     {
       title: "Final Die Design Data",
       icon: "📋",
@@ -153,100 +144,136 @@ function ProjectSheet() {
       title: "Notes",
       icon: "📝",
     },
-
   ];
 
-  // =========================
-  // Section Wise Works
-  // =========================
+  // ==========================================
+  // GET SECTION WORKS
+  // ==========================================
 
-  const getSectionWorks = (
-    section
-  ) => {
-
+  const getSectionWorks = (section) => {
     return works.filter(
-      (item) =>
-        item.section === section
+      (item) => item.section === section
     );
-
   };
 
-  // =========================
-  // Add Work
-  // =========================
+  // ==========================================
+  // ADD WORK
+  // ==========================================
 
-  const handleSaveWork = async (
-    work
-  ) => {
+  const handleSaveWork = async (work) => {
+    try {
+      await addWork({
+        projectId: project.id,
 
-    await addWork({
+        section: work.section,
 
-      projectId: project.id,
+        title: work.title,
 
-      section: work.section,
+        description: work.description,
+      });
 
-      title: work.title,
-
-      description:
-        work.description,
-
-    });
-
-    setShowAddWork(false);
-
+      setShowAddWork(false);
+      setSelectedSection("");
+    } catch (error) {
+      console.error(
+        "Failed to add work:",
+        error
+      );
+    }
   };
 
-  // =========================
-  // Update Work
-  // =========================
+  // ==========================================
+  // UPDATE WORK
+  // ==========================================
 
   const handleUpdateWork = async (
-    id,
+    workId,
     data
   ) => {
+    try {
+      await updateWork(
+        workId,
+        data
+      );
 
-    await updateWork(
-      id,
-      data
-    );
-
-    setSelectedWork(null);
-
+      setSelectedWork(null);
+    } catch (error) {
+      console.error(
+        "Failed to update work:",
+        error
+      );
+    }
   };
 
-  // =========================
-  // Update Remark
-  // =========================
+  // ==========================================
+  // UPDATE REMARK
+  // ==========================================
 
   const handleUpdateRemark = async (
-    id,
+    workId,
     remark
   ) => {
-
-    await updateRemark(
-      id,
-      remark
-    );
-
+    try {
+      await updateRemark(
+        workId,
+        remark
+      );
+    } catch (error) {
+      console.error(
+        "Failed to update remark:",
+        error
+      );
+    }
   };
 
-  return (
+  // ==========================================
+  // DELETE WORK
+  // ==========================================
 
+  const handleDeleteWork = async (
+    workId
+  ) => {
+    try {
+      await deleteWork(workId);
+    } catch (error) {
+      console.error(
+        "Failed to delete work:",
+        error
+      );
+    }
+  };
+
+  // ==========================================
+  // RENDER
+  // ==========================================
+
+  return (
     <div className="project-sheet-layout">
+
+      {/* ======================================
+          SIDEBAR
+      ====================================== */}
 
       <Sidebar />
 
+      {/* ======================================
+          MAIN CONTENT
+      ====================================== */}
+
       <div className="project-sheet-main">
+
+        {/* NAVBAR */}
 
         <Navbar />
 
-        {/* =========================
+        {/* ====================================
             HEADER
-        ========================= */}
+        ==================================== */}
 
         <div className="sheet-header">
 
           <button
+            type="button"
             className="back-btn"
             onClick={() =>
               navigate("/projects")
@@ -269,11 +296,13 @@ function ProjectSheet() {
 
         </div>
 
-        {/* =========================
+        {/* ====================================
             PROJECT INFORMATION
-        ========================= */}
+        ==================================== */}
 
         <div className="project-info-card">
+
+          {/* PROJECT */}
 
           <div className="info-box">
 
@@ -287,6 +316,8 @@ function ProjectSheet() {
 
           </div>
 
+          {/* CUSTOMER */}
+
           <div className="info-box">
 
             <span>
@@ -299,6 +330,8 @@ function ProjectSheet() {
 
           </div>
 
+          {/* STATUS */}
+
           <div className="info-box">
 
             <span>
@@ -307,13 +340,17 @@ function ProjectSheet() {
 
             <h3
               className={`status ${
-                project.status.toLowerCase()
+                String(
+                  project.status || ""
+                ).toLowerCase()
               }`}
             >
               {project.status}
             </h3>
 
           </div>
+
+          {/* START DATE */}
 
           <div className="info-box">
 
@@ -326,6 +363,8 @@ function ProjectSheet() {
             </h3>
 
           </div>
+
+          {/* DELIVERY DATE */}
 
           <div className="info-box">
 
@@ -341,15 +380,24 @@ function ProjectSheet() {
 
         </div>
 
-        {/* =========================
-            PROJECT WORKS
-        ========================= */}
+        {/* ====================================
+            PROJECT WORK TITLE
+        ==================================== */}
 
         <div className="project-work-title">
 
-          <h2>
-            PROJECT WORKS
-          </h2>
+          <div>
+
+            <h2>
+              PROJECT WORKS
+            </h2>
+
+            <p>
+              Project-wise manufacturing
+              activities
+            </p>
+
+          </div>
 
           <span>
             {works.length} Total Works
@@ -357,92 +405,99 @@ function ProjectSheet() {
 
         </div>
 
-        {/* =========================
-            SECTIONS
-        ========================= */}
+        {/* ====================================
+            SECTION CARDS
+        ==================================== */}
 
-        {sections.map(
-          (section) => (
+        <div className="project-sections">
 
-            <SectionCard
+          {sections.map(
+            (section) => (
 
-              key={section.title}
+              <SectionCard
+                key={section.title}
 
-              title={section.title}
+                title={section.title}
 
-              icon={section.icon}
+                icon={section.icon}
 
-              works={
-                getSectionWorks(
-                  section.title
-                )
-              }
+                works={
+                  getSectionWorks(
+                    section.title
+                  )
+                }
 
-              onToggle={
-                toggleWork
-              }
+                onToggle={
+                  toggleWork
+                }
 
-              onEdit={
-                setSelectedWork
-              }
+                onEdit={
+                  setSelectedWork
+                }
 
-              onDelete={
-                deleteWork
-              }
+                onDelete={
+                  handleDeleteWork
+                }
 
-              onAddWork={() => {
+                onAddWork={() => {
 
-                setSelectedSection(
-                  section.title
-                );
+                  setSelectedSection(
+                    section.title
+                  );
 
-                setShowAddWork(
-                  true
-                );
+                  setShowAddWork(
+                    true
+                  );
 
-              }}
+                }}
 
-              onUpdateRemark={
-                handleUpdateRemark
-              }
+                onUpdateRemark={
+                  handleUpdateRemark
+                }
+              />
 
-            />
+            )
+          )}
 
-          )
-        )}
+        </div>
 
-        {/* =========================
+        {/* ====================================
             ADD WORK POPUP
-        ========================= */}
+        ==================================== */}
 
         {showAddWork && (
 
           <AddWork
-
             defaultSection={
               selectedSection
             }
 
-            onClose={() =>
-              setShowAddWork(false)
-            }
+            onClose={() => {
+
+              setShowAddWork(
+                false
+              );
+
+              setSelectedSection(
+                ""
+              );
+
+            }}
 
             onSave={
               handleSaveWork
             }
-
           />
 
         )}
 
-        {/* =========================
+        {/* ====================================
             EDIT WORK POPUP
-        ========================= */}
+        ==================================== */}
 
         {selectedWork && (
 
           <EditWork
-
             work={
               selectedWork
             }
@@ -454,7 +509,6 @@ function ProjectSheet() {
             onUpdate={
               handleUpdateWork
             }
-
           />
 
         )}
@@ -462,9 +516,7 @@ function ProjectSheet() {
       </div>
 
     </div>
-
   );
-
 }
 
 export default ProjectSheet;

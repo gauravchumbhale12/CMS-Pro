@@ -8,7 +8,7 @@ import Navbar from "../../components/Navbar/Navbar";
 import CADViewer from "../../components/CADViewer/CADViewer";
 
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://cms-pro-backend.onrender.com";
 
 
 /* =========================================

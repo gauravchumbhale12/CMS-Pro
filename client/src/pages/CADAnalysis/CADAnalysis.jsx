@@ -8,27 +8,27 @@ import Navbar from "../../components/Navbar/Navbar";
 import CADViewer from "../../components/CADViewer/CADViewer";
 
 
+/* =========================================================
+   BACKEND
+========================================================= */
+
 const API_URL = "https://cms-pro-backend.onrender.com";
 
 
-/* =========================================
+/* =========================================================
    FORMAT LABEL
-========================================= */
+========================================================= */
 
 function formatLabel(key) {
-
   return String(key)
     .replaceAll("_", " ")
-    .replace(/\b\w/g, (char) =>
-      char.toUpperCase()
-    );
-
+    .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 
-/* =========================================
+/* =========================================================
    FORMAT VALUE
-========================================= */
+========================================================= */
 
 function formatValue(value) {
 
@@ -40,42 +40,25 @@ function formatValue(value) {
     return "-";
   }
 
-
   if (typeof value === "boolean") {
-
-    return value
-      ? "Yes"
-      : "No";
-
+    return value ? "Yes" : "No";
   }
-
 
   if (Array.isArray(value)) {
-
     return value.join(", ");
-
   }
-
 
   if (typeof value === "object") {
-
-    return JSON.stringify(
-      value,
-      null,
-      2
-    );
-
+    return JSON.stringify(value, null, 2);
   }
 
-
   return String(value);
-
 }
 
 
-/* =========================================
+/* =========================================================
    CALCULATION GROUP
-========================================= */
+========================================================= */
 
 function CalculationGroup({
   title,
@@ -101,7 +84,6 @@ function CalculationGroup({
   ) {
 
     return (
-
       <div className="calculation-group">
 
         <div className="calculation-group-header">
@@ -134,9 +116,7 @@ function CalculationGroup({
         </div>
 
       </div>
-
     );
-
   }
 
 
@@ -205,13 +185,12 @@ function CalculationGroup({
     </div>
 
   );
-
 }
 
 
-/* =========================================
+/* =========================================================
    CALCULATION ICON
-========================================= */
+========================================================= */
 
 function getCalculationIcon(key) {
 
@@ -255,15 +234,164 @@ function getCalculationIcon(key) {
 
   };
 
-
   return icons[key] || "📊";
+}
+
+
+/* =========================================================
+   READ API ERROR
+========================================================= */
+
+async function getApiError(response) {
+
+  let message = "";
+
+  try {
+
+    const data =
+      await response.json();
+
+    message =
+      data?.detail ||
+      data?.message ||
+      "";
+
+  } catch {
+    // ignore JSON parse error
+  }
+
+
+  if (response.status === 404) {
+
+    return (
+      "Parting Line API not found on the backend. " +
+      "Please redeploy cms-pro-backend on Render."
+    );
+
+  }
+
+
+  if (response.status === 400) {
+
+    return (
+      message ||
+      "Invalid CAD file or request."
+    );
+
+  }
+
+
+  if (response.status === 500) {
+
+    return (
+      message ||
+      "CAD backend processing failed."
+    );
+
+  }
+
+
+  return (
+    message ||
+    `Backend request failed (${response.status}).`
+  );
+}
+
+
+/* =========================================================
+   NORMALIZE PARTING LINE
+========================================================= */
+
+/*
+ * Backend currently returns:
+ *
+ * parting_line: {
+ *   parting_direction,
+ *   parting_plane,
+ *   statistics,
+ *   parting_edges: [...]
+ * }
+ *
+ * CADViewer expects:
+ *
+ * parting_contours: [
+ *   {
+ *     edges: [...]
+ *   }
+ * ]
+ *
+ * Therefore we normalize the backend result here.
+ */
+
+function normalizePartingLineResponse(data) {
+
+  if (!data) {
+    return null;
+  }
+
+
+  const partingLine =
+    data.parting_line || data;
+
+
+  if (!partingLine) {
+    return null;
+  }
+
+
+  const edges =
+    Array.isArray(
+      partingLine.parting_edges
+    )
+      ? partingLine.parting_edges
+      : [];
+
+
+  /*
+   * If backend already returns contours,
+   * keep them.
+   */
+
+  if (
+    Array.isArray(
+      partingLine.parting_contours
+    )
+  ) {
+
+    return {
+      ...partingLine,
+      parting_contours:
+        partingLine.parting_contours
+    };
+
+  }
+
+
+  /*
+   * Convert parting_edges
+   * into one contour.
+   */
+
+  return {
+
+    ...partingLine,
+
+    parting_contours: [
+
+      {
+        edges
+      }
+
+    ]
+
+  };
 
 }
 
 
-/* =========================================
+/* =========================================================
    CAD ANALYSIS
-========================================= */
+========================================================= */
 
 function CADAnalysis() {
 
@@ -279,6 +407,10 @@ function CADAnalysis() {
     useState(null);
 
 
+  const [partingLineResult, setPartingLineResult] =
+    useState(null);
+
+
   const [loading, setLoading] =
     useState(false);
 
@@ -287,9 +419,13 @@ function CADAnalysis() {
     useState("");
 
 
-  /* =========================================
+  const [partingLineError, setPartingLineError] =
+    useState("");
+
+
+  /* =======================================================
      CLEANUP STL URL
-  ========================================= */
+  ======================================================= */
 
   useEffect(() => {
 
@@ -308,9 +444,9 @@ function CADAnalysis() {
   }, [stlUrl]);
 
 
-  /* =========================================
+  /* =======================================================
      FILE SELECT
-  ========================================= */
+  ======================================================= */
 
   const handleFileChange = (
     event
@@ -320,7 +456,9 @@ function CADAnalysis() {
       event.target.files?.[0];
 
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
 
     const extension =
@@ -348,9 +486,13 @@ function CADAnalysis() {
 
     setError("");
 
+    setPartingLineError("");
+
     setSelectedFile(file);
 
     setAnalysis(null);
+
+    setPartingLineResult(null);
 
 
     if (stlUrl) {
@@ -366,9 +508,9 @@ function CADAnalysis() {
   };
 
 
-  /* =========================================
+  /* =======================================================
      REMOVE FILE
-  ========================================= */
+  ======================================================= */
 
   const removeFile = () => {
 
@@ -376,7 +518,11 @@ function CADAnalysis() {
 
     setAnalysis(null);
 
+    setPartingLineResult(null);
+
     setError("");
+
+    setPartingLineError("");
 
 
     if (stlUrl) {
@@ -392,9 +538,9 @@ function CADAnalysis() {
   };
 
 
-  /* =========================================
+  /* =======================================================
      ANALYZE CAD
-  ========================================= */
+  ======================================================= */
 
   const handleAnalyze = async () => {
 
@@ -413,14 +559,18 @@ function CADAnalysis() {
 
     setError("");
 
+    setPartingLineError("");
+
     setAnalysis(null);
+
+    setPartingLineResult(null);
 
 
     try {
 
-      /* =====================================
+      /* =================================================
          1. ANALYZE STEP
-      ===================================== */
+      ================================================= */
 
       const formData =
         new FormData();
@@ -444,17 +594,10 @@ function CADAnalysis() {
 
       if (!analysisResponse.ok) {
 
-        const errorData =
-          await analysisResponse
-            .json()
-            .catch(
-              () => null
-            );
-
-
         throw new Error(
-          errorData?.detail ||
-          "CAD analysis failed."
+          await getApiError(
+            analysisResponse
+          )
         );
 
       }
@@ -469,9 +612,9 @@ function CADAnalysis() {
       );
 
 
-      /* =====================================
+      /* =================================================
          2. CONVERT STEP → STL
-      ===================================== */
+      ================================================= */
 
       const stlFormData =
         new FormData();
@@ -496,23 +639,25 @@ function CADAnalysis() {
       if (!stlResponse.ok) {
 
         throw new Error(
-          "STEP to STL conversion failed."
+          await getApiError(
+            stlResponse
+          )
         );
 
       }
 
 
-      /* =====================================
-         3. RECEIVE STL BLOB
-      ===================================== */
+      /* =================================================
+         3. RECEIVE STL
+      ================================================= */
 
       const stlBlob =
         await stlResponse.blob();
 
 
-      /* =====================================
+      /* =================================================
          4. CREATE BROWSER URL
-      ===================================== */
+      ================================================= */
 
       const newStlUrl =
         URL.createObjectURL(
@@ -520,9 +665,9 @@ function CADAnalysis() {
         );
 
 
-      /* =====================================
+      /* =================================================
          5. CLEAN OLD URL
-      ===================================== */
+      ================================================= */
 
       if (stlUrl) {
 
@@ -537,10 +682,91 @@ function CADAnalysis() {
         newStlUrl
       );
 
-    }
+
+      /* =================================================
+         6. PARTING LINE
+      ================================================= */
+
+      const partingFormData =
+        new FormData();
 
 
-    catch (err) {
+      partingFormData.append(
+        "file",
+        selectedFile
+      );
+
+
+      const partingResponse =
+        await fetch(
+          `${API_URL}/api/parting-line`,
+          {
+            method: "POST",
+            body: partingFormData,
+          }
+        );
+
+
+      /*
+       * IMPORTANT:
+       *
+       * Parting line failure should NOT destroy
+       * the already loaded CAD model.
+       */
+
+      if (!partingResponse.ok) {
+
+        const apiError =
+          await getApiError(
+            partingResponse
+          );
+
+        console.error(
+          "Parting line API error:",
+          apiError
+        );
+
+        setPartingLineError(
+          apiError
+        );
+
+        setPartingLineResult(null);
+
+        return;
+
+      }
+
+
+      /* =================================================
+         7. PARTING LINE RESPONSE
+      ================================================= */
+
+      const partingData =
+        await partingResponse.json();
+
+
+      console.log(
+        "Parting Line Response:",
+        partingData
+      );
+
+
+      /* =================================================
+         8. NORMALIZE RESPONSE
+      ================================================= */
+
+      const normalizedPartingLine =
+        normalizePartingLineResponse(
+          partingData
+        );
+
+
+      setPartingLineResult(
+        normalizedPartingLine
+      );
+
+
+    } catch (err) {
 
       console.error(
         "CAD analysis error:",
@@ -553,10 +779,7 @@ function CADAnalysis() {
         "Something went wrong."
       );
 
-    }
-
-
-    finally {
+    } finally {
 
       setLoading(false);
 
@@ -565,29 +788,32 @@ function CADAnalysis() {
   };
 
 
-  /* =========================================
+  /* =======================================================
      CALCULATION DATA
-  ========================================= */
+  ======================================================= */
 
   const calculation =
     analysis?.calculation;
 
 
+  /* =======================================================
+     RENDER
+  ======================================================= */
+
   return (
 
     <div className="cad-analysis-layout">
 
-
-      {/* =====================================
+      {/* =================================================
           SIDEBAR
-      ===================================== */}
+      ================================================= */}
 
       <Sidebar />
 
 
-      {/* =====================================
+      {/* =================================================
           MAIN
-      ===================================== */}
+      ================================================= */}
 
       <main className="cad-analysis-main">
 
@@ -597,9 +823,9 @@ function CADAnalysis() {
         <div className="cad-analysis-content">
 
 
-          {/* =================================
+          {/* =================================================
               PAGE HEADER
-          ================================= */}
+          ================================================= */}
 
           <div className="cad-page-header">
 
@@ -628,9 +854,9 @@ function CADAnalysis() {
           </div>
 
 
-          {/* =================================
+          {/* =================================================
               ERROR
-          ================================= */}
+          ================================================= */}
 
           {error && (
 
@@ -643,12 +869,32 @@ function CADAnalysis() {
           )}
 
 
-          {/* =================================
+          {/* =================================================
+              PARTING LINE ERROR
+          ================================================= */}
+
+          {partingLineError && (
+
+            <div
+              className="cad-error"
+              style={{
+                marginTop: "10px"
+              }}
+            >
+
+              ⚠️ Parting Line:{" "}
+              {partingLineError}
+
+            </div>
+
+          )}
+
+
+          {/* =================================================
               UPLOAD CARD
-          ================================= */}
+          ================================================= */}
 
           <section className="cad-upload-card">
-
 
             <div className="upload-heading">
 
@@ -768,12 +1014,11 @@ function CADAnalysis() {
           </section>
 
 
-          {/* =================================
+          {/* =================================================
               CAD VIEWER
-          ================================= */}
+          ================================================= */}
 
           <section className="cad-viewer-section">
-
 
             <div className="section-heading">
 
@@ -807,6 +1052,9 @@ function CADAnalysis() {
 
               <CADViewer
                 stlUrl={stlUrl}
+                partingLine={
+                  partingLineResult
+                }
               />
 
             </div>
@@ -814,18 +1062,18 @@ function CADAnalysis() {
           </section>
 
 
-          {/* =================================
+          {/* =================================================
               ANALYSIS RESULT
-          ================================= */}
+          ================================================= */}
 
           {analysis && (
 
             <section className="cad-result-card">
 
 
-              {/* =================================
+              {/* =================================================
                   RESULT HEADER
-              ================================= */}
+              ================================================= */}
 
               <div className="analysis-result-header">
 
@@ -852,14 +1100,13 @@ function CADAnalysis() {
               </div>
 
 
-              {/* =================================
+              {/* =================================================
                   MODEL GEOMETRY
-              ================================= */}
+              ================================================= */}
 
               {analysis.geometry && (
 
                 <div className="analysis-section">
-
 
                   <div className="analysis-section-title">
 
@@ -1000,14 +1247,213 @@ function CADAnalysis() {
               )}
 
 
-              {/* =================================
+              {/* =================================================
+                  PARTING LINE ANALYSIS
+              ================================================= */}
+
+              {partingLineResult && (
+
+                <div className="analysis-section">
+
+                  <div className="analysis-section-title">
+
+                    <span className="analysis-section-icon">
+                      ✂️
+                    </span>
+
+
+                    <div>
+
+                      <h3>
+                        Parting Line Analysis
+                      </h3>
+
+                      <p>
+                        Automatic mold parting line detection
+                      </p>
+
+                    </div>
+
+                  </div>
+
+
+                  <div className="result-grid">
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Parting Direction
+                      </span>
+
+                      <strong>
+
+                        {[
+                          partingLineResult
+                            .parting_direction?.x,
+
+                          partingLineResult
+                            .parting_direction?.y,
+
+                          partingLineResult
+                            .parting_direction?.z,
+
+                        ]
+                          .map((value) =>
+                            Number(
+                              value ?? 0
+                            ).toFixed(3)
+                          )
+                          .join(", ")}
+
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Candidate Edges
+                      </span>
+
+                      <strong>
+                        {
+                          partingLineResult
+                            .statistics
+                            ?.candidate_edges ??
+                          "-"
+                        }
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Parting Edge Count
+                      </span>
+
+                      <strong>
+                        {
+                          partingLineResult
+                            .parting_edges
+                            ?.length ??
+                          0
+                        }
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Total Parting Length
+                      </span>
+
+                      <strong>
+
+                        {Number(
+                          partingLineResult
+                            .statistics
+                            ?.total_parting_length ??
+                          0
+                        ).toFixed(2)}
+
+                        {" "}mm
+
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Positive Faces
+                      </span>
+
+                      <strong>
+                        {
+                          partingLineResult
+                            .statistics
+                            ?.positive_faces ??
+                          "-"
+                        }
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Negative Faces
+                      </span>
+
+                      <strong>
+                        {
+                          partingLineResult
+                            .statistics
+                            ?.negative_faces ??
+                          "-"
+                        }
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Neutral Faces
+                      </span>
+
+                      <strong>
+                        {
+                          partingLineResult
+                            .statistics
+                            ?.neutral_faces ??
+                          "-"
+                        }
+                      </strong>
+
+                    </div>
+
+
+                    <div className="result-box">
+
+                      <span>
+                        Total Faces
+                      </span>
+
+                      <strong>
+                        {
+                          partingLineResult
+                            .statistics
+                            ?.total_faces ??
+                          "-"
+                        }
+                      </strong>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+              )}
+
+
+              {/* =================================================
                   DIE CASTING CALCULATION
-              ================================= */}
+              ================================================= */}
 
               {calculation && (
 
                 <div className="calculation-container">
-
 
                   <div className="analysis-section-title">
 
@@ -1032,10 +1478,6 @@ function CADAnalysis() {
                   </div>
 
 
-                  {/* =================================
-                      ALL CALCULATION DATA
-                  ================================= */}
-
                   <div className="calculation-groups">
 
                     {Object.entries(
@@ -1044,16 +1486,21 @@ function CADAnalysis() {
                       ([key, value]) => (
 
                         <CalculationGroup
+
                           key={key}
+
                           title={
                             formatLabel(key)
                           }
+
                           icon={
                             getCalculationIcon(
                               key
                             )
                           }
+
                           data={value}
+
                         />
 
                       )
@@ -1066,9 +1513,9 @@ function CADAnalysis() {
               )}
 
 
-              {/* =================================
+              {/* =================================================
                   NO CALCULATION DATA
-              ================================= */}
+              ================================================= */}
 
               {!calculation && (
 

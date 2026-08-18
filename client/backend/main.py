@@ -4,7 +4,6 @@ from fastapi.responses import Response
 
 from cad.step_reader import analyze_step
 from cad.parting_line import analyze_parting_line
-
 from calculation_engine import calculate_die_casting
 
 import tempfile
@@ -20,7 +19,7 @@ import cadquery as cq
 
 app = FastAPI(
     title="CMS Pro Die Casting API",
-    version="1.1.0"
+    version="1.2.0"
 )
 
 
@@ -50,12 +49,13 @@ def root():
 
     return {
         "status": "ok",
-
-        "message":
-            "CMS Pro Die Casting Backend is running",
-
-        "version":
-            "1.1.0",
+        "message": "CMS Pro Die Casting Backend is running",
+        "version": "1.2.0",
+        "apis": {
+            "analyze_step": "/api/analyze-step",
+            "convert_stl": "/api/convert-step-to-stl",
+            "parting_line": "/api/parting-line"
+        }
     }
 
 
@@ -72,9 +72,7 @@ async def analyze_step_file(
 
         raise HTTPException(
             status_code=400,
-
-            detail=
-                "No file selected"
+            detail="No file selected"
         )
 
 
@@ -84,9 +82,8 @@ async def analyze_step_file(
 
     allowed_extensions = [
         ".stp",
-        ".step",
+        ".step"
     ]
-
 
     extension = os.path.splitext(
         file.filename
@@ -97,9 +94,7 @@ async def analyze_step_file(
 
         raise HTTPException(
             status_code=400,
-
-            detail=
-                "Only .stp or .step files are allowed"
+            detail="Only .stp or .step files are allowed"
         )
 
 
@@ -119,9 +114,7 @@ async def analyze_step_file(
 
             content = await file.read()
 
-            temp_file.write(
-                content
-            )
+            temp_file.write(content)
 
             temp_path = temp_file.name
 
@@ -153,17 +146,12 @@ async def analyze_step_file(
             "success": True,
 
             "file": {
-
-                "name":
-                    file.filename,
-
+                "name": file.filename
             },
 
-            "geometry":
-                geometry,
+            "geometry": geometry,
 
-            "calculation":
-                calculation,
+            "calculation": calculation
 
         }
 
@@ -172,8 +160,7 @@ async def analyze_step_file(
 
         raise HTTPException(
             status_code=500,
-
-            detail=str(error)
+            detail=f"STEP analysis failed: {error}"
         )
 
 
@@ -185,8 +172,7 @@ async def analyze_step_file(
 
         if (
             temp_path
-            and
-            os.path.exists(temp_path)
+            and os.path.exists(temp_path)
         ):
 
             os.remove(
@@ -207,9 +193,7 @@ async def convert_step_to_stl(
 
         raise HTTPException(
             status_code=400,
-
-            detail=
-                "No file selected"
+            detail="No file selected"
         )
 
 
@@ -219,9 +203,8 @@ async def convert_step_to_stl(
 
     allowed_extensions = [
         ".stp",
-        ".step",
+        ".step"
     ]
-
 
     extension = os.path.splitext(
         file.filename
@@ -232,9 +215,7 @@ async def convert_step_to_stl(
 
         raise HTTPException(
             status_code=400,
-
-            detail=
-                "Only .stp or .step files are allowed"
+            detail="Only .stp or .step files are allowed"
         )
 
 
@@ -255,9 +236,7 @@ async def convert_step_to_stl(
 
             content = await file.read()
 
-            temp_file.write(
-                content
-            )
+            temp_file.write(content)
 
             step_path = temp_file.name
 
@@ -279,7 +258,6 @@ async def convert_step_to_stl(
             f"{uuid.uuid4().hex}.stl"
         )
 
-
         stl_path = os.path.join(
             tempfile.gettempdir(),
             stl_filename
@@ -292,9 +270,7 @@ async def convert_step_to_stl(
 
         cq.exporters.export(
             model,
-
             stl_path,
-
             cq.exporters.ExportTypes.STL
         )
 
@@ -308,9 +284,7 @@ async def convert_step_to_stl(
             "rb"
         ) as stl_file:
 
-            stl_data = (
-                stl_file.read()
-            )
+            stl_data = stl_file.read()
 
 
         # ----------------------------------------------------
@@ -324,13 +298,11 @@ async def convert_step_to_stl(
             media_type="model/stl",
 
             headers={
-
                 "Content-Disposition":
                     (
-                        'inline; '
+                        "inline; "
                         f'filename="{file.filename}.stl"'
                     )
-
             }
 
         )
@@ -339,12 +311,8 @@ async def convert_step_to_stl(
     except Exception as error:
 
         raise HTTPException(
-
             status_code=500,
-
-            detail=
-                f"STL conversion failed: {error}"
-
+            detail=f"STL conversion failed: {error}"
         )
 
 
@@ -356,8 +324,7 @@ async def convert_step_to_stl(
 
         if (
             step_path
-            and
-            os.path.exists(step_path)
+            and os.path.exists(step_path)
         ):
 
             os.remove(
@@ -371,8 +338,7 @@ async def convert_step_to_stl(
 
         if (
             stl_path
-            and
-            os.path.exists(stl_path)
+            and os.path.exists(stl_path)
         ):
 
             os.remove(
@@ -393,9 +359,7 @@ async def parting_line_analysis(
 
         raise HTTPException(
             status_code=400,
-
-            detail=
-                "No file selected"
+            detail="No file selected"
         )
 
 
@@ -405,9 +369,8 @@ async def parting_line_analysis(
 
     allowed_extensions = [
         ".stp",
-        ".step",
+        ".step"
     ]
-
 
     extension = os.path.splitext(
         file.filename
@@ -418,9 +381,7 @@ async def parting_line_analysis(
 
         raise HTTPException(
             status_code=400,
-
-            detail=
-                "Only .stp or .step files are allowed"
+            detail="Only .stp or .step files are allowed"
         )
 
 
@@ -440,28 +401,22 @@ async def parting_line_analysis(
 
             content = await file.read()
 
-            temp_file.write(
-                content
-            )
+            temp_file.write(content)
 
             temp_path = temp_file.name
 
 
         # ----------------------------------------------------
-        # DEFAULT PARTING DIRECTION
+        # PARTING DIRECTION
         #
-        # Current first version:
+        # Default:
         # Z axis
         # ----------------------------------------------------
 
         parting_direction = {
-
             "x": 0,
-
             "y": 0,
-
-            "z": 1,
-
+            "z": 1
         }
 
 
@@ -470,11 +425,8 @@ async def parting_line_analysis(
         # ----------------------------------------------------
 
         result = analyze_parting_line(
-
             temp_path,
-
             parting_direction
-
         )
 
 
@@ -487,14 +439,10 @@ async def parting_line_analysis(
             "success": True,
 
             "file": {
-
-                "name":
-                    file.filename,
-
+                "name": file.filename
             },
 
-            "parting_line":
-                result,
+            "parting_line": result
 
         }
 
@@ -502,12 +450,8 @@ async def parting_line_analysis(
     except Exception as error:
 
         raise HTTPException(
-
             status_code=500,
-
-            detail=
-                f"Parting line analysis failed: {error}"
-
+            detail=f"Parting line analysis failed: {error}"
         )
 
 
@@ -519,8 +463,7 @@ async def parting_line_analysis(
 
         if (
             temp_path
-            and
-            os.path.exists(temp_path)
+            and os.path.exists(temp_path)
         ):
 
             os.remove(

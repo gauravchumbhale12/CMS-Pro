@@ -1,951 +1,541 @@
 import "./CADViewer.css";
 
-import { useEffect, useMemo, useState } from "react";
-
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-
-import {
-  OrbitControls,
-  Center,
-  Grid,
-  Environment,
-} from "@react-three/drei";
-
+import { OrbitControls, Grid, Environment } from "@react-three/drei";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-
 import * as THREE from "three";
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+function toNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function getModelCenter(data) {
+  if (!data) {
+    return new THREE.Vector3(0, 0, 0);
+  }
+
+  const bbox =
+    data.bounding_box ||
+    data.boundingBox ||
+    data.bbox;
+
+  if (
+    bbox &&
+    toNumber(bbox.xmin) !== null &&
+    toNumber(bbox.xmax) !== null &&
+    toNumber(bbox.ymin) !== null &&
+    toNumber(bbox.ymax) !== null &&
+    toNumber(bbox.zmin) !== null &&
+    toNumber(bbox.zmax) !== null
+  ) {
+    return new THREE.Vector3(
+      (Number(bbox.xmin) + Number(bbox.xmax)) / 2,
+      (Number(bbox.ymin) + Number(bbox.ymax)) / 2,
+      (Number(bbox.zmin) + Number(bbox.zmax)) / 2
+    );
+  }
+
+  const center =
+    data.model_center ||
+    data.modelCenter ||
+    data.center_of_mass ||
+    data.centerOfMass;
+
+  if (center) {
+    return new THREE.Vector3(
+      Number(center.x) || 0,
+      Number(center.y) || 0,
+      Number(center.z) || 0
+    );
+  }
+
+  if (data.parting_plane?.origin) {
+    return new THREE.Vector3(
+      Number(data.parting_plane.origin.x) || 0,
+      Number(data.parting_plane.origin.y) || 0,
+      Number(data.parting_plane.origin.z) || 0
+    );
+  }
+
+  return new THREE.Vector3(0, 0, 0);
+}
+
+
+/* =========================================================
+   BACKEND POINT -> THREE
+========================================================= */
+
+function convertPoint(point, modelCenter) {
+  if (!point) return null;
+
+  const x = toNumber(point.x);
+  const y = toNumber(point.y);
+  const z = toNumber(point.z);
+
+  if (x === null || y === null || z === null) {
+    return null;
+  }
+
+  return new THREE.Vector3(
+    x - modelCenter.x,
+    y - modelCenter.y,
+    z - modelCenter.z
+  );
+}
+
+
+/* =========================================================
+   EXTRACT ACTUAL PARTING GEOMETRY
+
+   Backend formats supported:
+
+   parting_edges[].points
+
+   parting_contours[].edges[].points
+
+   contours[].edges[].points
+
+   contours[].points
+
+========================================================= */
+
+function extractActualPartingLines(data) {
+  if (!data) return [];
+
+  const modelCenter = getModelCenter(data);
+
+  const result = [];
+
+
+  /* -------------------------------------------------------
+     1. parting_edges
+  ------------------------------------------------------- */
+
+  if (Array.isArray(data.parting_edges)) {
+    data.parting_edges.forEach((edge, index) => {
+      if (!Array.isArray(edge?.points)) return;
+
+      const points = edge.points
+        .map((p) => convertPoint(p, modelCenter))
+        .filter(Boolean);
+
+      if (points.length >= 2) {
+        result.push({
+          id: `parting-edge-${index}`,
+          points,
+          source: "parting_edges"
+        });
+      }
+    });
+  }
+
+  if (result.length > 0) {
+    return result;
+  }
+
+
+  /* -------------------------------------------------------
+     2. parting_contours
+  ------------------------------------------------------- */
+
+  if (Array.isArray(data.parting_contours)) {
+    data.parting_contours.forEach((contour, contourIndex) => {
+      if (!Array.isArray(contour?.edges)) return;
+
+      contour.edges.forEach((edge, edgeIndex) => {
+        if (!Array.isArray(edge?.points)) return;
+
+        const points = edge.points
+          .map((p) => convertPoint(p, modelCenter))
+          .filter(Boolean);
+
+        if (points.length >= 2) {
+          result.push({
+            id: `parting-contour-${contourIndex}-${edgeIndex}`,
+            points,
+            source: "parting_contours"
+          });
+        }
+      });
+    });
+  }
+
+  if (result.length > 0) {
+    return result;
+  }
+
+
+  /* -------------------------------------------------------
+     3. contours
+  ------------------------------------------------------- */
+
+  if (Array.isArray(data.contours)) {
+    data.contours.forEach((contour, contourIndex) => {
+
+      /* contours[].points */
+
+      if (Array.isArray(contour?.points)) {
+        const points = contour.points
+          .map((p) => convertPoint(p, modelCenter))
+          .filter(Boolean);
+
+        if (points.length >= 2) {
+          result.push({
+            id: `contour-${contourIndex}`,
+            points,
+            source: "contours"
+          });
+        }
+
+        return;
+      }
+
+
+      /* contours[].edges[].points */
+
+      if (Array.isArray(contour?.edges)) {
+        contour.edges.forEach((edge, edgeIndex) => {
+          if (!Array.isArray(edge?.points)) return;
+
+          const points = edge.points
+            .map((p) => convertPoint(p, modelCenter))
+            .filter(Boolean);
+
+          if (points.length >= 2) {
+            result.push({
+              id: `contour-${contourIndex}-edge-${edgeIndex}`,
+              points,
+              source: "contours"
+            });
+          }
+        });
+      }
+    });
+  }
+
+  return result;
+}
 
 
 /* =========================================================
    STL MODEL
+
+   IMPORTANT:
+   STL is positioned using the SAME backend model center.
+   We do NOT call geometry.center().
 ========================================================= */
 
-function STLModel({ url }) {
-
-  const [geometry, setGeometry] =
-    useState(null);
-
+function STLModel({
+  url,
+  modelCenter
+}) {
+  const [geometry, setGeometry] = useState(null);
 
   useEffect(() => {
-
     if (!url) {
-
       setGeometry(null);
-
       return;
-
     }
-
 
     let cancelled = false;
 
     const loader = new STLLoader();
 
-
     loader.load(
-
       url,
 
       (loadedGeometry) => {
-
-        if (cancelled) return;
-
+        if (cancelled) {
+          loadedGeometry.dispose();
+          return;
+        }
 
         loadedGeometry.computeVertexNormals();
-
 
         /*
          * IMPORTANT
          *
-         * STL model is centered here.
+         * Do NOT call:
          *
-         * Parting line uses the same backend
-         * model center so both stay aligned.
+         * loadedGeometry.center()
+         *
+         * because backend parting coordinates are already
+         * converted using modelCenter.
          */
 
-        loadedGeometry.center();
-
-
-        setGeometry(
-          loadedGeometry
-        );
-
+        setGeometry(loadedGeometry);
       },
-
 
       undefined,
 
-
       (error) => {
-
         console.error(
-          "STL loading failed:",
+          "[CADViewer] STL loading failed:",
           error
         );
 
-        setGeometry(null);
-
+        if (!cancelled) {
+          setGeometry(null);
+        }
       }
-
     );
 
-
     return () => {
-
       cancelled = true;
-
     };
 
   }, [url]);
 
 
+  /* Dispose old geometry */
+
+  useEffect(() => {
+    return () => {
+      if (geometry) {
+        geometry.dispose();
+      }
+    };
+  }, [geometry]);
+
+
   if (!geometry) {
-
     return null;
-
   }
 
 
   return (
-
     <mesh
-
       geometry={geometry}
-
-      rotation={[
-        -Math.PI / 2,
-        0,
-        0
+      position={[
+        -modelCenter.x,
+        -modelCenter.y,
+        -modelCenter.z
       ]}
-
       castShadow
       receiveShadow
-
     >
-
       <meshStandardMaterial
-
         color="#d8dde5"
-
-        metalness={0.55}
-
-        roughness={0.3}
-
+        metalness={0.35}
+        roughness={0.38}
         side={THREE.DoubleSide}
-
       />
-
     </mesh>
-
   );
-
 }
 
 
 /* =========================================================
-   MODEL CENTER
+   ACTUAL PARTING LINE
+
+   IMPORTANT:
+   - Lines are created with useMemo
+   - NOT inside JSX render
+   - Proper cleanup
+   - No duplicate geometry
+   - No WebGL resource leak
 ========================================================= */
 
-function getModelCenter(partingData) {
-
-  if (!partingData) {
-
-    return {
-      x: 0,
-      y: 0,
-      z: 0
-    };
-
-  }
-
-
-  /*
-   * Backend bounding box
-   */
-
-  const bbox =
-    partingData.bounding_box;
-
-
-  if (
-
-    bbox &&
-
-    Number.isFinite(bbox.xmin) &&
-    Number.isFinite(bbox.xmax) &&
-
-    Number.isFinite(bbox.ymin) &&
-    Number.isFinite(bbox.ymax) &&
-
-    Number.isFinite(bbox.zmin) &&
-    Number.isFinite(bbox.zmax)
-
-  ) {
-
-    return {
-
-      x:
-        (bbox.xmin + bbox.xmax) / 2,
-
-      y:
-        (bbox.ymin + bbox.ymax) / 2,
-
-      z:
-        (bbox.zmin + bbox.zmax) / 2
-
-    };
-
-  }
-
-
-  /*
-   * Fallback
-   */
-
-  if (partingData.model_center) {
-
-    return {
-
-      x:
-        Number(
-          partingData.model_center.x
-        ) || 0,
-
-      y:
-        Number(
-          partingData.model_center.y
-        ) || 0,
-
-      z:
-        Number(
-          partingData.model_center.z
-        ) || 0
-
-    };
-
-  }
-
-
-  /*
-   * Another fallback:
-   * parting plane origin
-   */
-
-  if (
-    partingData.parting_plane?.origin
-  ) {
-
-    return {
-
-      x:
-        Number(
-          partingData.parting_plane.origin.x
-        ) || 0,
-
-      y:
-        Number(
-          partingData.parting_plane.origin.y
-        ) || 0,
-
-      z:
-        Number(
-          partingData.parting_plane.origin.z
-        ) || 0
-
-    };
-
-  }
-
-
-  return {
-
-    x: 0,
-    y: 0,
-    z: 0
-
-  };
-
-}
-
-
-/* =========================================================
-   BACKEND POINT → THREE POINT
-========================================================= */
-
-function convertPoint(
-  point,
-  modelCenter
-) {
-
-  return new THREE.Vector3(
-
-    Number(point.x) -
-      modelCenter.x,
-
-    Number(point.y) -
-      modelCenter.y,
-
-    Number(point.z) -
-      modelCenter.z
-
-  );
-
-}
-
-
-/* =========================================================
-   CREATE CIRCULAR POINTS
-========================================================= */
-
-function createCircularPoints(
-
-  center,
-
-  radius,
-
-  normal,
-
-  segments = 160
-
-) {
-
-  const points = [];
-
-
-  const n =
-    new THREE.Vector3(
-
-      Number(normal.x) || 0,
-
-      Number(normal.y) || 0,
-
-      Number(normal.z) || 1
-
-    ).normalize();
-
-
-  /*
-   * Create two vectors perpendicular
-   * to the parting plane normal.
-   */
-
-  let reference;
-
-
-  if (
-    Math.abs(n.z) < 0.9
-  ) {
-
-    reference =
-      new THREE.Vector3(
-        0,
-        0,
-        1
-      );
-
-  } else {
-
-    reference =
-      new THREE.Vector3(
-        1,
-        0,
-        0
-      );
-
-  }
-
-
-  const u =
-    new THREE.Vector3()
-      .crossVectors(
-        n,
-        reference
-      )
-      .normalize();
-
-
-  const v =
-    new THREE.Vector3()
-      .crossVectors(
-        n,
-        u
-      )
-      .normalize();
-
-
-  for (
-    let i = 0;
-    i <= segments;
-    i++
-  ) {
-
-    const angle =
-      (i / segments) *
-      Math.PI *
-      2;
-
-
-    const point =
-      new THREE.Vector3(
-
-        center.x,
-
-        center.y,
-
-        center.z
-
-      );
-
-
-    point.addScaledVector(
-
-      u,
-
-      Math.cos(angle) *
-        radius
-
-    );
-
-
-    point.addScaledVector(
-
-      v,
-
-      Math.sin(angle) *
-        radius
-
-    );
-
-
-    points.push(point);
-
-  }
-
-
-  return points;
-
-}
-
-
-/* =========================================================
-   CREATE LINE MATERIAL
-========================================================= */
-
-function createLineMaterial() {
-
-  return new THREE.LineBasicMaterial({
-
-    color: "#ff1744",
-
-    /*
-     * LineBasicMaterial linewidth is ignored
-     * by most WebGL implementations, but keep
-     * it for compatibility.
-     */
-
-    linewidth: 3,
-
-    depthTest: false,
-
-    depthWrite: false,
-
-    transparent: false
-
-  });
-
-}
-
-
-/* =========================================================
-   CREATE LINE
-========================================================= */
-
-function createLine(
-  points,
-  id
-) {
-
-  if (
-    !points ||
-    points.length < 2
-  ) {
-
-    return null;
-
-  }
-
-
-  const geometry =
-    new THREE.BufferGeometry()
-      .setFromPoints(
-        points
-      );
-
-
-  const material =
-    createLineMaterial();
-
-
-  const line =
-    new THREE.Line(
-      geometry,
-      material
-    );
-
-
-  /*
-   * Same rotation as STL.
-   */
-
-  line.rotation.x =
-    -Math.PI / 2;
-
-
-  /*
-   * Always visible above model.
-   */
-
-  line.renderOrder =
-    999;
-
-
-  return {
-
-    id,
-
-    line
-
-  };
-
-}
-
-
-/* =========================================================
-   PARTING LINE
-========================================================= */
-
-function PartingLine({
+function ActualPartingLine({
   partingLine
 }) {
+  const groupRef = useRef(null);
+
+  const data =
+    partingLine?.parting_line ||
+    partingLine;
+
+  const lineData = useMemo(() => {
+    return extractActualPartingLines(data);
+  }, [data]);
 
 
-  const lineObjects =
-    useMemo(() => {
+  const lineObjects = useMemo(() => {
 
-      if (!partingLine) {
+    const objects = [];
 
-        return [];
+    lineData.forEach((item) => {
 
+      if (!item.points || item.points.length < 2) {
+        return;
       }
 
+      const geometry =
+        new THREE.BufferGeometry();
+
+      geometry.setFromPoints(item.points);
 
       /*
-       * Support both:
-       *
-       * partingLine = {
-       *   parting_line: {...}
-       * }
-       *
-       * and:
-       *
-       * partingLine = {
-       *   parting_edges: [...]
-       * }
+       * Dashed line distances
        */
 
-      const data =
-        partingLine.parting_line ||
-        partingLine;
-
-
-      if (!data) {
-
-        return [];
-
-      }
-
-
-      const modelCenter =
-        getModelCenter(data);
-
-
-      const normal =
-        data.parting_plane?.normal || {
-
-          x: 0,
-          y: 0,
-          z: 1
-
-        };
-
-
-      const objects = [];
-
-
-      /* =====================================================
-         PARTING EDGES
-      ===================================================== */
-
-      if (
-        Array.isArray(
-          data.parting_edges
-        )
-      ) {
-
-        data.parting_edges.forEach(
-
-          (edge, edgeIndex) => {
-
-            if (!edge) {
-
-              return;
-
-            }
-
-
-            /* =================================================
-               CASE 1:
-               TWO OR MORE POINTS
-            ================================================= */
-
-            if (
-
-              Array.isArray(
-                edge.points
-              ) &&
-
-              edge.points.length >= 2
-
-            ) {
-
-              const points =
-                edge.points.map(
-                  (point) =>
-                    convertPoint(
-                      point,
-                      modelCenter
-                    )
-                );
-
-
-              const line =
-                createLine(
-
-                  points,
-
-                  `parting-edge-${edgeIndex}`
-
-                );
-
-
-              if (line) {
-
-                objects.push(
-                  line
-                );
-
-              }
-
-
-              return;
-
-            }
-
-
-            /* =================================================
-               CASE 2:
-               ONE POINT + LENGTH + CENTER
-
-               Circular STEP edge.
-            ================================================= */
-
-            if (
-
-              Array.isArray(
-                edge.points
-              ) &&
-
-              edge.points.length === 1 &&
-
-              edge.center &&
-
-              Number.isFinite(
-                Number(edge.length)
-              )
-
-            ) {
-
-              const radius =
-                Math.abs(
-                  Number(
-                    edge.length
-                  )
-                ) /
-                (2 * Math.PI);
-
-
-              const center =
-                convertPoint(
-                  edge.center,
-                  modelCenter
-                );
-
-
-              const circlePoints =
-                createCircularPoints(
-
-                  center,
-
-                  radius,
-
-                  normal,
-
-                  180
-
-                );
-
-
-              const line =
-                createLine(
-
-                  circlePoints,
-
-                  `parting-circle-${edgeIndex}`
-
-                );
-
-
-              if (line) {
-
-                objects.push(
-                  line
-                );
-
-              }
-
-
-              return;
-
-            }
-
-
-            /* =================================================
-               CASE 3:
-               CENTER + LENGTH
-               WITHOUT POINTS
-            ================================================= */
-
-            if (
-
-              edge.center &&
-
-              Number.isFinite(
-                Number(edge.length)
-              )
-
-            ) {
-
-              const radius =
-                Math.abs(
-                  Number(
-                    edge.length
-                  )
-                ) /
-                (2 * Math.PI);
-
-
-              const center =
-                convertPoint(
-                  edge.center,
-                  modelCenter
-                );
-
-
-              const circlePoints =
-                createCircularPoints(
-
-                  center,
-
-                  radius,
-
-                  normal,
-
-                  180
-
-                );
-
-
-              const line =
-                createLine(
-
-                  circlePoints,
-
-                  `parting-circle-fallback-${edgeIndex}`
-
-                );
-
-
-              if (line) {
-
-                objects.push(
-                  line
-                );
-
-              }
-
-            }
-
-          }
-
+      geometry.computeBoundingSphere();
+
+
+      const material =
+        new THREE.LineDashedMaterial({
+          color: 0xff1744,
+          dashSize: 3,
+          gapSize: 2,
+          linewidth: 1,
+          depthTest: false,
+          depthWrite: false,
+          transparent: false
+        });
+
+
+      const line =
+        new THREE.Line(
+          geometry,
+          material
         );
 
-      }
+      line.computeLineDistances();
+
+      /*
+       * Always draw over CAD model
+       */
+
+      line.renderOrder = 1000;
+
+      objects.push({
+        id: item.id,
+        line
+      });
+    });
+
+    return objects;
+
+  }, [lineData]);
 
 
-      /* =====================================================
-         OLD PARTING CONTOURS FORMAT
-      ===================================================== */
+  /* Cleanup */
 
-      if (
-        Array.isArray(
-          data.parting_contours
-        )
-      ) {
+  useEffect(() => {
 
-        data.parting_contours.forEach(
+    return () => {
 
-          (
-            contour,
-            contourIndex
-          ) => {
+      lineObjects.forEach(({ line }) => {
 
-            if (
-              !Array.isArray(
-                contour?.edges
-              )
-            ) {
+        if (line.geometry) {
+          line.geometry.dispose();
+        }
 
-              return;
+        if (line.material) {
+          line.material.dispose();
+        }
 
-            }
+      });
+
+    };
+
+  }, [lineObjects]);
 
 
-            contour.edges.forEach(
-
-              (
-                edge,
-                edgeIndex
-              ) => {
-
-                if (
-
-                  !Array.isArray(
-                    edge?.points
-                  ) ||
-
-                  edge.points.length < 2
-
-                ) {
-
-                  return;
-
-                }
-
-
-                const points =
-                  edge.points.map(
-                    (point) =>
-                      convertPoint(
-                        point,
-                        modelCenter
-                      )
-                  );
-
-
-                const line =
-                  createLine(
-
-                    points,
-
-                    `contour-${contourIndex}-${edgeIndex}`
-
-                  );
-
-
-                if (line) {
-
-                  objects.push(
-                    line
-                  );
-
-                }
-
-              }
-
-            );
-
-          }
-
-        );
-
-      }
-
-
-      console.log(
-        "CAD Parting Line objects:",
-        objects.length
-      );
-
-
-      return objects;
-
-
-    }, [partingLine]);
-
-
-  /* =======================================================
-     NO LINE
-  ======================================================= */
-
-  if (
-    !lineObjects.length
-  ) {
-
+  if (lineObjects.length === 0) {
     return null;
-
   }
 
 
-  /* =======================================================
-     RENDER
-  ======================================================= */
-
   return (
+    <group ref={groupRef}>
 
-    <group>
-
-      {lineObjects.map(
-        (item) => (
-
-          <primitive
-
-            key={
-              item.id
-            }
-
-            object={
-              item.line
-            }
-
-          />
-
-        )
-      )}
+      {lineObjects.map(({ id, line }) => (
+        <primitive
+          key={id}
+          object={line}
+        />
+      ))}
 
     </group>
-
   );
+}
 
+
+/* =========================================================
+   CAMERA AUTO FIT
+
+   Keeps model visible after STL loads.
+========================================================= */
+
+function CameraController({
+  controlsRef,
+  geometry,
+  modelCenter
+}) {
+
+  useEffect(() => {
+
+    if (!geometry) return;
+
+    const box =
+      new THREE.Box3().setFromObject(
+        geometry
+      );
+
+    if (box.isEmpty()) return;
+
+    const size =
+      new THREE.Vector3();
+
+    const center =
+      new THREE.Vector3();
+
+    box.getSize(size);
+    box.getCenter(center);
+
+    const maxSize =
+      Math.max(
+        size.x,
+        size.y,
+        size.z
+      );
+
+    if (!Number.isFinite(maxSize) || maxSize <= 0) {
+      return;
+    }
+
+    const camera =
+      controlsRef.current?.object;
+
+    if (!camera) return;
+
+    const distance =
+      maxSize * 2.4;
+
+    camera.position.set(
+      center.x + distance,
+      center.y + distance * 0.75,
+      center.z + distance
+    );
+
+    camera.lookAt(
+      center.x,
+      center.y,
+      center.z
+    );
+
+    if (controlsRef.current) {
+      controlsRef.current.target.copy(
+        center
+      );
+
+      controlsRef.current.update();
+    }
+
+  }, [
+    geometry,
+    controlsRef,
+    modelCenter
+  ]);
+
+  return null;
 }
 
 
@@ -954,12 +544,12 @@ function PartingLine({
 ========================================================= */
 
 function CADViewer({
-
   stlUrl,
-
   partingLine
-
 }) {
+
+  const controlsRef =
+    useRef(null);
 
 
   const data =
@@ -967,45 +557,93 @@ function CADViewer({
     partingLine;
 
 
-  const hasPartingEdges =
-    Boolean(
-      data?.parting_edges?.length
+  const modelCenter =
+    useMemo(() => {
+
+      return getModelCenter(data);
+
+    }, [data]);
+
+
+  const actualPartingEdgeCount =
+    Array.isArray(
+      data?.parting_edges
+    )
+      ? data.parting_edges.length
+      : 0;
+
+
+  const actualContourCount =
+    Array.isArray(
+      data?.parting_contours
+    )
+      ? data.parting_contours.length
+      : Array.isArray(data?.contours)
+        ? data.contours.length
+        : 0;
+
+
+  const actualPartingLines =
+    useMemo(() => {
+
+      return extractActualPartingLines(
+        data
+      );
+
+    }, [data]);
+
+
+  const hasActualPartingLine =
+    actualPartingLines.length > 0;
+
+
+  /*
+   * Debug information
+   */
+
+  useEffect(() => {
+
+    if (!data) return;
+
+    console.log(
+      "[CADViewer] Parting response:",
+      data
     );
 
-
-  const hasPartingContours =
-    Boolean(
-      data?.parting_contours?.length
+    console.log(
+      "[CADViewer] Model center:",
+      modelCenter
     );
 
+    console.log(
+      "[CADViewer] Actual parting lines:",
+      actualPartingLines.length
+    );
 
-  const hasPartingLine =
-    hasPartingEdges ||
-    hasPartingContours;
+  }, [
+    data,
+    modelCenter,
+    actualPartingLines
+  ]);
 
 
   return (
-
     <div className="cad-viewer">
-
 
       {/* =================================================
           EMPTY STATE
       ================================================= */}
 
       {!stlUrl && (
-
         <div className="viewer-empty">
 
           <div className="empty-icon">
             🧊
           </div>
 
-
           <h3>
             CAD Model Viewer
           </h3>
-
 
           <p>
             Upload and analyze a STEP
@@ -1013,36 +651,48 @@ function CADViewer({
           </p>
 
         </div>
-
       )}
 
 
       {/* =================================================
-          3D VIEWER
+          THREE VIEWER
       ================================================= */}
 
       {stlUrl && (
-
         <Canvas
-
           shadows
-
+          dpr={[1, 1.5]}
+          gl={{
+            antialias: true,
+            alpha: false,
+            powerPreference: "high-performance"
+          }}
           camera={{
-
             position: [
               180,
               140,
               180
             ],
-
-            fov: 45
-
+            fov: 45,
+            near: 0.1,
+            far: 5000
           }}
-
-
           onCreated={({
+            gl,
             camera
           }) => {
+
+            gl.setPixelRatio(
+              Math.min(
+                window.devicePixelRatio || 1,
+                1.5
+              )
+            );
+
+            gl.setClearColor(
+              "#020617",
+              1
+            );
 
             camera.lookAt(
               0,
@@ -1051,84 +701,74 @@ function CADViewer({
             );
 
           }}
-
         >
-
 
           {/* =================================================
               BACKGROUND
           ================================================= */}
 
           <color
-
             attach="background"
-
             args={[
               "#020617"
             ]}
-
           />
 
 
           {/* =================================================
-              LIGHTING
+              LIGHTS
           ================================================= */}
 
           <ambientLight
-            intensity={1.8}
+            intensity={1.7}
           />
 
-
           <directionalLight
-
             position={[
               100,
               150,
               100
             ]}
-
             intensity={3}
-
             castShadow
-
           />
 
-
           <directionalLight
-
             position={[
               -100,
-              50,
+              80,
               -100
             ]}
-
-            intensity={1.5}
-
+            intensity={1.4}
           />
 
 
           {/* =================================================
               CAD MODEL
+
+              IMPORTANT:
+              STL and parting line use exactly
+              the same coordinate system.
           ================================================= */}
 
-          <Center>
+          <group
+            rotation={[
+              -Math.PI / 2,
+              0,
+              0
+            ]}
+          >
 
             <STLModel
               url={stlUrl}
+              modelCenter={modelCenter}
             />
 
-          </Center>
+            <ActualPartingLine
+              partingLine={partingLine}
+            />
 
-
-          {/* =================================================
-              PARTING LINE
-          ================================================= */}
-
-          <PartingLine
-            partingLine={
-              partingLine
-            }
-          />
+          </group>
 
 
           {/* =================================================
@@ -1136,28 +776,18 @@ function CADViewer({
           ================================================= */}
 
           <Grid
-
             args={[
               500,
               500
             ]}
-
             cellSize={10}
-
             cellThickness={0.6}
-
             cellColor="#334155"
-
             sectionSize={50}
-
             sectionThickness={1.2}
-
             sectionColor="#475569"
-
             fadeDistance={500}
-
             infiniteGrid
-
           />
 
 
@@ -1171,86 +801,80 @@ function CADViewer({
 
 
           {/* =================================================
-              CAMERA CONTROLS
+              ORBIT CONTROLS
           ================================================= */}
 
           <OrbitControls
-
+            ref={controlsRef}
             makeDefault
-
             enableDamping
-
             dampingFactor={0.08}
-
-            minDistance={30}
-
-            maxDistance={600}
-
+            minDistance={20}
+            maxDistance={1500}
+            enablePan
+            enableZoom
+            enableRotate
           />
 
         </Canvas>
-
       )}
 
 
       {/* =================================================
-          CONTROLS INFO
+          INFORMATION BAR
       ================================================= */}
 
       {stlUrl && (
-
         <div className="viewer-controls">
 
           <span>
             🖱️ Drag = Rotate
           </span>
 
-
           <span>
             🔍 Scroll = Zoom
           </span>
-
 
           <span>
             ✋ Right Drag = Pan
           </span>
 
 
-          {hasPartingLine && (
-
+          {hasActualPartingLine && (
             <span
               style={{
                 color: "#ff1744",
                 fontWeight: 700
               }}
             >
-              🔴 Parting Line
-            </span>
+              🔴 Actual Parting Line
+              {" • "}
+              {actualPartingLines.length}
+              {" contour(s)"}
 
+              {actualPartingEdgeCount > 0
+                ? ` • ${actualPartingEdgeCount} edge(s)`
+                : ""}
+            </span>
           )}
 
 
-          {!hasPartingLine && (
-
+          {!hasActualPartingLine && (
             <span
               style={{
                 color: "#f59e0b",
                 fontWeight: 600
               }}
             >
-              ⚠️ Parting Line Not Visible
+              ⚠️ Actual Parting Line Not Found
             </span>
-
           )}
 
         </div>
-
       )}
 
     </div>
-
   );
-
 }
 
 

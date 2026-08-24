@@ -197,24 +197,6 @@ function SectionCard({
 
         <div className="section-right">
 
-          {/* Add Work */}
-
-          <button
-            type="button"
-            className="add-btn"
-            onClick={(e) => {
-
-              e.stopPropagation();
-
-              onAddWork(title);
-
-            }}
-          >
-
-            + Add Work
-
-          </button>
-
           {/* Collapse / Expand */}
 
           <button

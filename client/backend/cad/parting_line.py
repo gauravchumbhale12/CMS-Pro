@@ -1,1301 +1,767 @@
-import cadquery as cq
+
+"""
+Parting Engine - v2
+-------------------
+Goal:
+    Derive a casting/mold parting contour from:
+      STEP solid + user supplied die-opening vector.
+
+This version deliberately does NOT use "all transition edges"
+as the final answer.
+
+Pipeline:
+    STEP -> B-Rep
+         -> face sampling / pull-direction visibility
+         -> undercut region
+         -> undercut-onset level
+         -> exact OCCT plane/solid section
+         -> contour filtering/ordering
+         -> JSON-safe 3D contours
+
+Compatible with a FastAPI main.py that imports:
+    analyze_parting_line(file_path, pull_vector)
+
+CadQuery 2.x / OCP are used.  CadQuery exposes OCP and its HLR/plane
+utilities; OCCT BRepAlgoAPI_Section returns exact intersection edges.
+"""
+
+from __future__ import annotations
+
 import math
+from collections import defaultdict
+from typing import Iterable, Sequence
+
+import cadquery as cq
+
+try:
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
+    from OCP.BRep import BRep_Tool
+    from OCP.GProp import GProp_GProps
+    from OCP.BRepGProp import BRepGProp
+    OCP_OK = True
+except Exception:
+    OCP_OK = False
 
 
-# ============================================================
-# PARTING LINE ENGINE
-# ============================================================
-
-NORMAL_TOLERANCE = 0.08
-
-EDGE_DIRECTION_TOLERANCE = 0.82
-
-VERTEX_TOLERANCE = 0.001
-
-MIN_CONTOUR_LENGTH = 0.50
-
-# More samples = smoother displayed parting line
-CURVE_SAMPLES = 80
+EPS = 1.0e-8
 
 
-# ============================================================
-# VECTOR HELPERS
-# ============================================================
-
-def normalize_vector(x, y, z):
-
-    length = math.sqrt(
-        x * x +
-        y * y +
-        z * z
-    )
-
-    if length == 0:
-        return 0.0, 0.0, 0.0
-
-    return (
-        x / length,
-        y / length,
-        z / length
-    )
+def _v3(v) -> tuple[float, float, float]:
+    return (float(v[0]), float(v[1]), float(v[2]))
 
 
-def dot_product(a, b):
-
-    return (
-        a["x"] * b["x"] +
-        a["y"] * b["y"] +
-        a["z"] * b["z"]
-    )
-
-
-def point_key(point):
-
-    return (
-        round(point["x"] / VERTEX_TOLERANCE),
-        round(point["y"] / VERTEX_TOLERANCE),
-        round(point["z"] / VERTEX_TOLERANCE)
-    )
+def _normalize(v) -> tuple[float, float, float]:
+    x, y, z = _v3(v)
+    n = math.sqrt(x*x + y*y + z*z)
+    if n <= EPS:
+        raise ValueError("Pull vector cannot be zero.")
+    return x/n, y/n, z/n
 
 
-def distance_between_points(a, b):
-
-    dx = a["x"] - b["x"]
-    dy = a["y"] - b["y"]
-    dz = a["z"] - b["z"]
-
-    return math.sqrt(
-        dx * dx +
-        dy * dy +
-        dz * dz
-    )
+def _dot(a, b) -> float:
+    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 
 
-# ============================================================
-# EDGE DIRECTION
-# ============================================================
+def _sub(a, b):
+    return (a[0]-b[0], a[1]-b[1], a[2]-b[2])
 
-def edge_direction(points):
 
-    if len(points) < 2:
+def _add(a, b):
+    return (a[0]+b[0], a[1]+b[1], a[2]+b[2])
+
+
+def _mul(a, s):
+    return (a[0]*s, a[1]*s, a[2]*s)
+
+
+def _distance(a, b):
+    d = _sub(a, b)
+    return math.sqrt(_dot(d, d))
+
+
+def _point(p):
+    return (float(p.x), float(p.y), float(p.z))
+
+
+def _safe_normal(face):
+    try:
+        n = face.normalAt(face.Center())
+        return _normalize((n.x, n.y, n.z))
+    except Exception:
         return None
 
-    first = points[0]
-    last = points[-1]
 
-    dx = last["x"] - first["x"]
-    dy = last["y"] - first["y"]
-    dz = last["z"] - first["z"]
-
-    x, y, z = normalize_vector(
-        dx,
-        dy,
-        dz
-    )
-
-    return {
-        "x": x,
-        "y": y,
-        "z": z
-    }
-
-
-# ============================================================
-# CURVE SAMPLING
-# ============================================================
-
-def sample_edge_points(
-    edge,
-    samples=CURVE_SAMPLES
-):
-
-    points = []
-
-    # --------------------------------------------------------
-    # METHOD 1
-    # CadQuery positionAt()
-    # --------------------------------------------------------
-
+def _face_area(face):
     try:
-
-        for i in range(samples + 1):
-
-            parameter = i / samples
-
-            point = edge.positionAt(
-                parameter
-            )
-
-            points.append({
-                "x": float(point.x),
-                "y": float(point.y),
-                "z": float(point.z)
-            })
-
-        if len(points) >= 2:
-            return points
-
+        return float(face.Area())
     except Exception:
+        return 0.0
 
-        points = []
+
+def _projection(p, pull):
+    return _dot(p, pull)
 
 
-    # --------------------------------------------------------
-    # METHOD 2
-    # Topological vertices fallback
-    # --------------------------------------------------------
+def _percentile(values: Sequence[float], q: float) -> float:
+    if not values:
+        raise ValueError("empty values")
+    a = sorted(values)
+    if len(a) == 1:
+        return a[0]
+    pos = (len(a)-1) * q
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return a[lo]
+    t = pos - lo
+    return a[lo] * (1-t) + a[hi] * t
 
+
+def _shape_edges(shape):
     try:
-
-        vertices = edge.Vertices()
-
-        for vertex in vertices:
-
-            point = vertex.Center()
-
-            points.append({
-                "x": float(point.x),
-                "y": float(point.y),
-                "z": float(point.z)
-            })
-
+        return list(shape.Edges())
     except Exception:
-
-        points = []
-
-
-    return points
-
-
-# ============================================================
-# FACE INFORMATION
-# ============================================================
-
-def get_face_data(
-    model,
-    dx,
-    dy,
-    dz
-):
-
-    faces = model.faces().vals()
-
-    face_data = []
-
-    for face_index, face in enumerate(faces):
-
         try:
-
-            normal = face.normalAt()
-
-            nx, ny, nz = normalize_vector(
-                float(normal.x),
-                float(normal.y),
-                float(normal.z)
-            )
-
-            dot = (
-                nx * dx +
-                ny * dy +
-                nz * dz
-            )
-
-            # ------------------------------------------------
-            # FACE CLASSIFICATION
-            # ------------------------------------------------
-
-            if dot > NORMAL_TOLERANCE:
-
-                classification = "positive"
-
-            elif dot < -NORMAL_TOLERANCE:
-
-                classification = "negative"
-
-            else:
-
-                classification = "neutral"
-
-
-            face_data.append({
-
-                "index": face_index,
-
-                "face": face,
-
-                "normal": {
-                    "x": nx,
-                    "y": ny,
-                    "z": nz
-                },
-
-                "dot": dot,
-
-                "classification":
-                    classification
-
-            })
-
+            return cq.Workplane(obj=shape).edges().vals()
         except Exception:
+            return []
 
+
+def _shape_faces(shape):
+    try:
+        return list(shape.Faces())
+    except Exception:
+        try:
+            return cq.Workplane(obj=shape).faces().vals()
+        except Exception:
+            return []
+
+
+def _edge_key(edge, ndigits=7):
+    try:
+        vs = edge.Vertices()
+        if len(vs) >= 2:
+            a = _point(vs[0].Center())
+            b = _point(vs[-1].Center())
+            aa = tuple(round(x, ndigits) for x in a)
+            bb = tuple(round(x, ndigits) for x in b)
+            return tuple(sorted((aa, bb)))
+    except Exception:
+        pass
+
+    try:
+        c = _point(edge.Center())
+        return ("C",) + tuple(round(x, ndigits) for x in c) + (round(float(edge.Length()), ndigits),)
+    except Exception:
+        return ("E", id(edge))
+
+
+def _edge_projection(edge, pull):
+    try:
+        vs = edge.Vertices()
+        vals = [_projection(_point(v.Center()), pull) for v in vs]
+        if vals:
+            return min(vals), max(vals)
+    except Exception:
+        pass
+
+    try:
+        p = _point(edge.Center())
+        x = _projection(p, pull)
+        return x, x
+    except Exception:
+        return 0.0, 0.0
+
+
+def _edge_points(edge):
+    pts = []
+    try:
+        for v in edge.Vertices():
+            pts.append(_point(v.Center()))
+    except Exception:
+        pass
+    return pts
+
+
+def _load_first_solid(file_path):
+    model = cq.importers.importStep(file_path)
+    solids = model.solids().vals()
+    if not solids:
+        raise ValueError("STEP file contains no solid.")
+    return solids[0]
+
+
+def _face_records(solid, pull):
+    faces = _shape_faces(solid)
+    records = []
+
+    for i, face in enumerate(faces):
+        n = _safe_normal(face)
+        if n is None:
             continue
 
+        c = _point(face.Center())
+        alignment = _dot(n, pull)
 
-    return face_data
-
-
-# ============================================================
-# EDGE → FACE MAP
-# ============================================================
-
-def build_edge_map(
-    face_data
-):
-
-    edge_map = {}
-
-    for face_info in face_data:
-
-        face = face_info["face"]
-
-        try:
-
-            edges = face.Edges()
-
-        except Exception:
-
-            continue
-
-
-        for edge in edges:
-
-            try:
-
-                key = edge.hashCode()
-
-            except Exception:
-
-                key = str(
-                    edge.wrapped
-                )
-
-
-            if key not in edge_map:
-
-                edge_map[key] = {
-
-                    "edge":
-                        edge,
-
-                    "faces":
-                        []
-
-                }
-
-
-            edge_map[key]["faces"].append(
-                face_info
-            )
-
-
-    return edge_map
-
-
-# ============================================================
-# EDGE → JSON DATA
-# ============================================================
-
-def edge_to_data(
-    edge,
-    edge_index,
-    connected_faces
-):
-
-    # --------------------------------------------------------
-    # SAMPLE CURVE
-    # --------------------------------------------------------
-
-    points = sample_edge_points(
-        edge
-    )
-
-
-    # --------------------------------------------------------
-    # LENGTH
-    # --------------------------------------------------------
-
-    try:
-
-        length = float(
-            edge.Length()
-        )
-
-    except Exception:
-
-        length = 0.0
-
-
-    # --------------------------------------------------------
-    # CENTER
-    # --------------------------------------------------------
-
-    try:
-
-        center = edge.Center()
-
-        center_data = {
-
-            "x": float(center.x),
-            "y": float(center.y),
-            "z": float(center.z)
-
-        }
-
-    except Exception:
-
-        center_data = {
-
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-
-        }
-
-
-    # --------------------------------------------------------
-    # DIRECTION
-    # --------------------------------------------------------
-
-    direction = edge_direction(
-        points
-    )
-
-
-    # --------------------------------------------------------
-    # FACE INFORMATION
-    # --------------------------------------------------------
-
-    face_info = []
-
-    for face in connected_faces:
-
-        face_info.append({
-
-            "index":
-                face["index"],
-
-            "classification":
-                face["classification"],
-
-            "dot":
-                face["dot"],
-
-            "normal":
-                face["normal"]
-
+        records.append({
+            "index": i,
+            "face": face,
+            "center": c,
+            "normal": n,
+            "alignment": alignment,
+            "projection": _projection(c, pull),
+            "area": _face_area(face),
         })
 
-
-    return {
-
-        "edge_index":
-            edge_index,
-
-        "length":
-            length,
-
-        "center":
-            center_data,
-
-        "points":
-            points,
-
-        "direction":
-            direction,
-
-        "faces":
-            face_info
-
-    }
+    return records
 
 
-# ============================================================
-# CANDIDATE EDGE DETECTION
-# ============================================================
+def _candidate_undercut_faces(records):
+    """
+    Candidate stage only.
 
-def detect_candidate_edges(
-    edge_map,
-    dx,
-    dy,
-    dz
-):
+    A face facing materially opposite the die opening direction is a
+    candidate.  Small/zero-area artifacts are ignored.
 
-    candidate_edges = []
+    The final parting line is NOT built from these faces.
+    """
+    if not records:
+        return []
 
-    parting_direction = {
+    areas = [r["area"] for r in records if r["area"] > EPS]
+    median_area = _percentile(areas, 0.5) if areas else 1.0
+    min_area = max(median_area * 1.0e-5, 1.0e-7)
 
-        "x": dx,
-        "y": dy,
-        "z": dz
+    result = []
+    for r in records:
+        if r["area"] < min_area:
+            continue
+        if r["alignment"] < -0.05:
+            result.append(r)
 
-    }
-
-
-    for connection in edge_map.values():
-
-        edge = connection["edge"]
-
-        faces = connection["faces"]
+    return result
 
 
-        # Solid edge should have at least 2 faces
-        if len(faces) < 2:
+def _build_face_edge_adjacency(solid):
+    """
+    One topology pass.  No O(N^2) face-edge scanning.
+    """
+    edges = _shape_edges(solid)
+    faces = _shape_faces(solid)
+
+    edge_faces = defaultdict(list)
+
+    for fi, face in enumerate(faces):
+        try:
+            for edge in face.Edges():
+                edge_faces[_edge_key(edge)].append(fi)
+        except Exception:
             continue
 
-
-        classifications = [
-
-            face["classification"]
-
-            for face in faces
-
-        ]
+    return edges, faces, edge_faces
 
 
-        has_positive = (
-            "positive"
-            in classifications
-        )
+def _transition_edges(solid, records, pull):
+    """
+    Finds boundaries between materially opposite-facing and
+    draw-compatible faces.
 
-        has_negative = (
-            "negative"
-            in classifications
-        )
+    These are ONLY used to estimate the undercut region.  They are
+    never returned as the final parting line.
+    """
+    _, faces, edge_faces = _build_face_edge_adjacency(solid)
 
-        has_neutral = (
-            "neutral"
-            in classifications
-        )
+    by_index = {r["index"]: r for r in records}
+    out = []
 
+    for face in faces:
+        for edge in face.Edges():
+            key = _edge_key(edge)
+            adjacent = edge_faces.get(key, [])
 
-        # ----------------------------------------------------
-        # CANDIDATE RULE
-        # ----------------------------------------------------
+            if len(adjacent) < 2:
+                continue
 
-        is_candidate = (
+            vals = []
+            for fi in adjacent[:4]:
+                r = by_index.get(fi)
+                if r:
+                    vals.append(r["alignment"])
 
-            (
-                has_positive
-                and
-                has_negative
-            )
+            if len(vals) < 2:
+                continue
 
-            or
+            has_under = any(v < -0.05 for v in vals)
+            has_draw = any(v > 0.05 for v in vals)
+            has_neutral = any(abs(v) <= 0.05 for v in vals)
 
-            (
-                has_neutral
-                and
-                (
-                    has_positive
-                    or
-                    has_negative
-                )
-            )
+            if has_under and (has_draw or has_neutral):
+                out.append(edge)
 
-        )
+    # de-duplicate
+    unique = {}
+    for e in out:
+        unique[_edge_key(e)] = e
 
-
-        if not is_candidate:
-            continue
+    return list(unique.values())
 
 
-        # ----------------------------------------------------
-        # EDGE DATA
-        # ----------------------------------------------------
+def _estimate_parting_level(undercuts, transitions, pull):
+    """
+    Estimate the level where the undercut region begins.
 
-        edge_data = edge_to_data(
+    We combine face projections and transition-edge projections.
+    A robust percentile is used instead of min/max, so a tiny feature
+    cannot move the entire parting plane.
+    """
+    if not undercuts:
+        return None
 
-            edge,
+    face_values = [r["projection"] for r in undercuts]
 
-            len(candidate_edges),
+    edge_values = []
+    for e in transitions:
+        lo, hi = _edge_projection(e, pull)
+        edge_values.extend((lo, hi))
 
-            faces
+    # The lower tail of the undercut region is the useful starting
+    # band.  Prefer transition geometry when available.
+    if edge_values:
+        edge_start = _percentile(edge_values, 10.0 / 100.0)
+        face_start = _percentile(face_values, 10.0 / 100.0)
+        return 0.65 * edge_start + 0.35 * face_start
 
-        )
-
-
-        direction = (
-            edge_data["direction"]
-        )
-
-
-        if direction is None:
-            continue
-
-
-        # ----------------------------------------------------
-        # PULL DIRECTION ALIGNMENT
-        # ----------------------------------------------------
-
-        alignment = abs(
-
-            dot_product(
-
-                direction,
-
-                parting_direction
-
-            )
-
-        )
+    return _percentile(face_values, 10.0 / 100.0)
 
 
-        # Reject edges almost parallel
-        # to pull direction
+def _make_plane_section(solid, pull, level):
+    """
+    Exact OCCT Solid/Plane section.
 
-        if alignment > EDGE_DIRECTION_TOLERANCE:
-            continue
+    OCCT's BRepAlgoAPI_Section is used directly because its result is
+    a B-Rep compound of the intersection edges.
+    """
+    if not OCP_OK:
+        raise RuntimeError("OCP is not available in this CadQuery installation.")
 
+    # Choose any point on the requested plane.
+    bbox = solid.BoundingBox()
+    center = _point(bbox.center)
 
-        edge_data[
-            "pull_alignment"
-        ] = alignment
+    current = _projection(center, pull)
+    origin = _add(center, _mul(pull, level - current))
 
-
-        candidate_edges.append(
-            edge_data
-        )
-
-
-    # --------------------------------------------------------
-    # LONGEST FIRST
-    # --------------------------------------------------------
-
-    candidate_edges.sort(
-
-        key=lambda item:
-            item["length"],
-
-        reverse=True
-
+    plane = gp_Pln(
+        gp_Pnt(*origin),
+        gp_Dir(*pull)
     )
 
+    # Exact solid / infinite plane section.
+    section = BRepAlgoAPI_Section(
+        solid.wrapped,
+        plane,
+        True
+    )
+    section.Build()
 
-    # --------------------------------------------------------
-    # RE-INDEX
-    # --------------------------------------------------------
+    if not section.IsDone():
+        raise RuntimeError("OCCT B-Rep/plane section failed.")
 
-    for index, edge in enumerate(
-        candidate_edges
-    ):
-
-        edge["edge_index"] = index
+    return cq.Shape.cast(section.Shape()), origin
 
 
-    return candidate_edges
+def _section_edges(section_shape):
+    return _shape_edges(section_shape)
 
 
-# ============================================================
-# CONNECTED CONTOURS
-# ============================================================
-
-def build_contours(
-    edges
-):
-
+def _order_edges_to_contours(edges, tol=1.0e-5):
+    """
+    Reconstruct connected contours from section edges using endpoints.
+    This is topology reconstruction, not edge selection.
+    """
     if not edges:
         return []
 
+    def vkey(p):
+        return tuple(round(x / tol) for x in p)
 
-    vertex_map = {}
+    edge_data = []
+    nodes = defaultdict(list)
 
-
-    for index, edge in enumerate(
-        edges
-    ):
-
-        points = edge["points"]
-
-        if len(points) < 2:
+    for i, edge in enumerate(edges):
+        pts = _edge_points(edge)
+        if len(pts) < 2:
             continue
 
+        a = pts[0]
+        b = pts[-1]
+        ka = vkey(a)
+        kb = vkey(b)
 
-        start_key = point_key(
-            points[0]
-        )
+        edge_data.append((i, edge, a, b, ka, kb))
+        nodes[ka].append(i)
+        nodes[kb].append(i)
 
-        end_key = point_key(
-            points[-1]
-        )
-
-
-        if start_key not in vertex_map:
-            vertex_map[start_key] = []
-
-        if end_key not in vertex_map:
-            vertex_map[end_key] = []
-
-
-        vertex_map[start_key].append(
-            index
-        )
-
-        vertex_map[end_key].append(
-            index
-        )
-
-
-    # --------------------------------------------------------
-    # CONNECTED COMPONENT SEARCH
-    # --------------------------------------------------------
-
-    visited = set()
-
-    components = []
-
-
-    for start_index in range(
-        len(edges)
-    ):
-
-        if start_index in visited:
-            continue
-
-
-        stack = [
-            start_index
-        ]
-
-        component = []
-
-        visited.add(
-            start_index
-        )
-
-
-        while stack:
-
-            current = stack.pop()
-
-            component.append(
-                current
-            )
-
-
-            points = edges[current][
-                "points"
-            ]
-
-
-            if len(points) < 2:
-                continue
-
-
-            keys = [
-
-                point_key(
-                    points[0]
-                ),
-
-                point_key(
-                    points[-1]
-                )
-
-            ]
-
-
-            for key in keys:
-
-                neighbours = (
-                    vertex_map.get(
-                        key,
-                        []
-                    )
-                )
-
-
-                for neighbour in neighbours:
-
-                    if neighbour in visited:
-                        continue
-
-
-                    visited.add(
-                        neighbour
-                    )
-
-                    stack.append(
-                        neighbour
-                    )
-
-
-        components.append(
-            component
-        )
-
-
-    # --------------------------------------------------------
-    # BUILD CONTOURS
-    # --------------------------------------------------------
-
+    used = set()
     contours = []
 
+    data_by_i = {d[0]: d for d in edge_data}
 
-    for component_index, component in enumerate(
-        components
-    ):
-
-        contour_edges = [
-
-            edges[index]
-
-            for index in component
-
-        ]
-
-
-        total_length = sum(
-
-            edge["length"]
-
-            for edge in contour_edges
-
-        )
-
-
-        if total_length < MIN_CONTOUR_LENGTH:
+    for start_i, _, _, _, _, _ in edge_data:
+        if start_i in used:
             continue
 
+        chain = []
+        current_i = start_i
+        current_node = None
 
-        all_points = []
+        while current_i not in used:
+            used.add(current_i)
+            _, edge, a, b, ka, kb = data_by_i[current_i]
 
+            if not chain:
+                chain.append(a)
+                chain.append(b)
+                current_node = kb
+            else:
+                # Orient edge to continue the current chain.
+                last = chain[-1]
+                if _distance(last, a) <= _distance(last, b):
+                    chain.append(b)
+                    current_node = kb
+                else:
+                    chain.append(a)
+                    current_node = ka
 
-        for edge in contour_edges:
+            candidates = [
+                j for j in nodes.get(current_node, [])
+                if j not in used
+            ]
 
-            all_points.extend(
-                edge["points"]
+            if not candidates:
+                break
+
+            # Prefer the closest endpoint continuation.
+            nxt = min(
+                candidates,
+                key=lambda j: min(
+                    _distance(chain[-1], data_by_i[j][2]),
+                    _distance(chain[-1], data_by_i[j][3])
+                )
             )
+            current_i = nxt
 
-
-        # ----------------------------------------------------
-        # BOUNDING BOX
-        # ----------------------------------------------------
-
-        if all_points:
-
-            xs = [
-                point["x"]
-                for point in all_points
-            ]
-
-            ys = [
-                point["y"]
-                for point in all_points
-            ]
-
-            zs = [
-                point["z"]
-                for point in all_points
-            ]
-
-
-            bounding_box = {
-
-                "xmin": min(xs),
-                "xmax": max(xs),
-
-                "ymin": min(ys),
-                "ymax": max(ys),
-
-                "zmin": min(zs),
-                "zmax": max(zs)
-
-            }
-
-        else:
-
-            bounding_box = None
-
-
-        contours.append({
-
-            "contour_index":
-                component_index,
-
-            "edge_count":
-                len(contour_edges),
-
-            "total_length":
-                total_length,
-
-            "bounding_box":
-                bounding_box,
-
-            "edges":
-                contour_edges
-
-        })
-
-
-    # --------------------------------------------------------
-    # LONGEST FIRST
-    # --------------------------------------------------------
-
-    contours.sort(
-
-        key=lambda contour:
-            contour["total_length"],
-
-        reverse=True
-
-    )
-
-
-    # --------------------------------------------------------
-    # RE-INDEX
-    # --------------------------------------------------------
-
-    for index, contour in enumerate(
-        contours
-    ):
-
-        contour["contour_index"] = index
-
+        if len(chain) >= 2:
+            closed = _distance(chain[0], chain[-1]) <= tol
+            contours.append({
+                "closed": bool(closed),
+                "points": chain,
+            })
 
     return contours
 
 
-# ============================================================
-# MAIN ANALYSIS
-# ============================================================
+def _contour_length(points):
+    if len(points) < 2:
+        return 0.0
 
-def analyze_parting_line(
-    step_path,
-    parting_direction=None
-):
-
-    # --------------------------------------------------------
-    # DEFAULT PARTING DIRECTION
-    # --------------------------------------------------------
-
-    if parting_direction is None:
-
-        parting_direction = {
-
-            "x": 0,
-            "y": 0,
-            "z": 1
-
-        }
+    total = 0.0
+    for a, b in zip(points, points[1:]):
+        total += _distance(a, b)
+    return total
 
 
-    # --------------------------------------------------------
-    # NORMALIZE
-    # --------------------------------------------------------
+def _filter_contours(contours, solid, pull, level):
+    """
+    Remove tiny section artifacts.
 
-    dx = float(
-        parting_direction.get(
-            "x",
-            0
-        )
+    A real parting contour should have a meaningful projected extent
+    and/or perimeter.  No raw candidate edge is accepted here.
+    """
+    bbox = solid.BoundingBox()
+    scale = max(
+        float(bbox.xlen),
+        float(bbox.ylen),
+        float(bbox.zlen),
+        1.0
     )
 
-    dy = float(
-        parting_direction.get(
-            "y",
-            0
-        )
-    )
+    min_length = max(scale * 1.0e-4, 0.01)
 
-    dz = float(
-        parting_direction.get(
-            "z",
-            1
-        )
-    )
+    result = []
 
+    for c in contours:
+        pts = c["points"]
+        length = _contour_length(pts)
 
-    dx, dy, dz = normalize_vector(
-        dx,
-        dy,
-        dz
-    )
-
-
-    if (
-        dx == 0
-        and
-        dy == 0
-        and
-        dz == 0
-    ):
-
-        raise ValueError(
-            "Parting direction cannot be zero."
-        )
-
-
-    # --------------------------------------------------------
-    # IMPORT STEP
-    # --------------------------------------------------------
-
-    model = cq.importers.importStep(
-        step_path
-    )
-
-
-    if model is None:
-
-        raise ValueError(
-            "Unable to import STEP model."
-        )
-
-
-    # --------------------------------------------------------
-    # FACE ANALYSIS
-    # --------------------------------------------------------
-
-    face_data = get_face_data(
-
-        model,
-
-        dx,
-        dy,
-        dz
-
-    )
-
-
-    # --------------------------------------------------------
-    # EDGE MAP
-    # --------------------------------------------------------
-
-    edge_map = build_edge_map(
-        face_data
-    )
-
-
-    # --------------------------------------------------------
-    # CANDIDATE EDGES
-    # --------------------------------------------------------
-
-    candidate_edges = detect_candidate_edges(
-
-        edge_map,
-
-        dx,
-        dy,
-        dz
-
-    )
-
-
-    # --------------------------------------------------------
-    # CONNECTED CONTOURS
-    # --------------------------------------------------------
-
-    contours = build_contours(
-        candidate_edges
-    )
-
-
-    # --------------------------------------------------------
-    # FILTERED EDGES
-    # --------------------------------------------------------
-
-    filtered_edges = []
-
-    for contour in contours:
-
-        filtered_edges.extend(
-            contour["edges"]
-        )
-
-
-    # --------------------------------------------------------
-    # TOTAL PARTING LENGTH
-    # --------------------------------------------------------
-
-    total_parting_length = sum(
-
-        contour["total_length"]
-
-        for contour in contours
-
-    )
-
-
-    # --------------------------------------------------------
-    # MODEL BOUNDING BOX
-    # --------------------------------------------------------
-
-    try:
-
-        bbox = model.val().BoundingBox()
-
-        bounding_box = {
-
-            "xmin": float(bbox.xmin),
-            "xmax": float(bbox.xmax),
-
-            "ymin": float(bbox.ymin),
-            "ymax": float(bbox.ymax),
-
-            "zmin": float(bbox.zmin),
-            "zmax": float(bbox.zmax)
-
-        }
-
-    except Exception:
-
-        bounding_box = None
-
-
-    # --------------------------------------------------------
-    # MODEL CENTER
-    # --------------------------------------------------------
-
-    try:
-
-        center = model.val().Center()
-
-        model_center = {
-
-            "x": float(center.x),
-            "y": float(center.y),
-            "z": float(center.z)
-
-        }
-
-    except Exception:
-
-        model_center = {
-
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-
-        }
-
-
-    # --------------------------------------------------------
-    # FACE STATISTICS
-    # --------------------------------------------------------
-
-    positive_faces = sum(
-
-        1
-
-        for face in face_data
-
-        if face["classification"]
-        == "positive"
-
-    )
-
-
-    negative_faces = sum(
-
-        1
-
-        for face in face_data
-
-        if face["classification"]
-        == "negative"
-
-    )
-
-
-    neutral_faces = sum(
-
-        1
-
-        for face in face_data
-
-        if face["classification"]
-        == "neutral"
-
-    )
-
-
-    # --------------------------------------------------------
-    # CONTOUR STATISTICS
-    # --------------------------------------------------------
-
-    closed_contours = 0
-    open_contours = 0
-
-
-    for contour in contours:
-
-        edges = contour["edges"]
-
-        if not edges:
+        if length < min_length:
             continue
 
+        projections = [_projection(p, pull) for p in pts]
 
-        endpoint_counts = {}
-
-
-        for edge in edges:
-
-            points = edge["points"]
-
-            if len(points) < 2:
+        # Section should lie close to one level.
+        if projections:
+            spread = max(projections) - min(projections)
+            if spread > max(scale * 1.0e-3, 0.05):
                 continue
 
+        result.append({
+            "closed": c["closed"],
+            "length": length,
+            "points": [
+                {
+                    "x": p[0],
+                    "y": p[1],
+                    "z": p[2]
+                }
+                for p in pts
+            ],
+        })
 
-            start = point_key(
-                points[0]
-            )
-
-            end = point_key(
-                points[-1]
-            )
-
-
-            endpoint_counts[start] = (
-                endpoint_counts.get(
-                    start,
-                    0
-                )
-                + 1
-            )
+    result.sort(key=lambda x: x["length"], reverse=True)
+    return result
 
 
-            endpoint_counts[end] = (
-                endpoint_counts.get(
-                    end,
-                    0
-                )
-                + 1
-            )
+def analyze_parting_line(
+    file_path,
+    pull_vector=(0.0, 0.0, 1.0),
+    direction=None,
+    **kwargs,
+):
+    """
+    Main API-compatible entry point.
 
+    Accepts:
+        analyze_parting_line(path, (0,0,1))
+        analyze_parting_line(path, direction=(0,0,1))
+        analyze_parting_line(path, {"x":0,"y":0,"z":1})
+    """
 
-        if endpoint_counts and all(
+    if direction is not None:
+        pull_vector = direction
 
-            count >= 2
+    if isinstance(pull_vector, dict):
+        pull_vector = (
+            pull_vector.get("x", 0.0),
+            pull_vector.get("y", 0.0),
+            pull_vector.get("z", 1.0),
+        )
 
-            for count in
-            endpoint_counts.values()
+    pull = _normalize(pull_vector)
 
-        ):
+    print("=" * 72)
+    print("[PARTING] ACTUAL PARTING ENGINE v2")
+    print("=" * 72)
+    print("[PARTING] File:", file_path)
+    print("[PARTING] Pull direction:", pull)
 
-            closed_contours += 1
+    solid = _load_first_solid(file_path)
 
-        else:
+    print("[PARTING] B-Rep solid loaded.")
 
-            open_contours += 1
+    # -----------------------------------------------------
+    # 1. Face classification
+    # -----------------------------------------------------
 
+    print("[PARTING] Analysing face orientation...")
 
-    # ========================================================
-    # FINAL RESULT
-    # ========================================================
+    records = _face_records(
+        solid,
+        pull
+    )
+
+    print(
+        "[PARTING] Faces:",
+        len(records)
+    )
+
+    # -----------------------------------------------------
+    # 2. Undercut candidates
+    # -----------------------------------------------------
+
+    print("[PARTING] Detecting undercut regions...")
+
+    undercuts = _candidate_undercut_faces(
+        records
+    )
+
+    print(
+        "[PARTING] Undercut candidate faces:",
+        len(undercuts)
+    )
+
+    if not undercuts:
+        return {
+            "success": False,
+            "message": "No undercut region detected for this pull vector.",
+            "pull_vector": {
+                "x": pull[0],
+                "y": pull[1],
+                "z": pull[2],
+            },
+            "contours": [],
+            "parting_line": [],
+        }
+
+    # -----------------------------------------------------
+    # 3. Transition information ONLY for onset estimation
+    # -----------------------------------------------------
+
+    print("[PARTING] Finding undercut onset...")
+
+    transitions = _transition_edges(
+        solid,
+        records,
+        pull
+    )
+
+    print(
+        "[PARTING] Onset boundaries:",
+        len(transitions)
+    )
+
+    # -----------------------------------------------------
+    # 4. Parting level
+    # -----------------------------------------------------
+
+    level = _estimate_parting_level(
+        undercuts,
+        transitions,
+        pull
+    )
+
+    if level is None:
+        return {
+            "success": False,
+            "message": "Unable to determine undercut start.",
+            "pull_vector": {
+                "x": pull[0],
+                "y": pull[1],
+                "z": pull[2],
+            },
+            "contours": [],
+            "parting_line": [],
+        }
+
+    print(
+        "[PARTING] Undercut start level:",
+        level
+    )
+
+    # -----------------------------------------------------
+    # 5. EXACT B-REP / PLANE SECTION
+    # -----------------------------------------------------
+
+    print(
+        "[PARTING] Computing exact B-Rep / parting-plane section..."
+    )
+
+    section_shape, plane_origin = _make_plane_section(
+        solid,
+        pull,
+        level
+    )
+
+    section_edges = _section_edges(
+        section_shape
+    )
+
+    print(
+        "[PARTING] Exact section edges:",
+        len(section_edges)
+    )
+
+    # -----------------------------------------------------
+    # 6. Topology reconstruction
+    # -----------------------------------------------------
+
+    print(
+        "[PARTING] Reconstructing continuous contours..."
+    )
+
+    raw_contours = _order_edges_to_contours(
+        section_edges
+    )
+
+    contours = _filter_contours(
+        raw_contours,
+        solid,
+        pull,
+        level
+    )
+
+    total_length = sum(
+        c["length"]
+        for c in contours
+    )
+
+    print(
+        "[PARTING] Final contours:",
+        len(contours)
+    )
+
+    print(
+        "[PARTING] Total parting length:",
+        total_length
+    )
+
+    print("=" * 72)
+    print("[PARTING] ANALYSIS COMPLETE")
+    print("=" * 72)
 
     return {
-
         "success": True,
 
-        # ----------------------------------------------------
-        # PARTING DIRECTION
-        # ----------------------------------------------------
+        "message": "Parting line calculated from undercut onset and exact B-Rep section.",
 
-        "parting_direction": {
-
-            "x": dx,
-            "y": dy,
-            "z": dz
-
+        "pull_vector": {
+            "x": pull[0],
+            "y": pull[1],
+            "z": pull[2],
         },
 
-        # ----------------------------------------------------
-        # PARTING PLANE
-        # ----------------------------------------------------
+        "undercut_faces": len(undercuts),
+        "onset_boundary_count": len(transitions),
+
+        "parting_level": float(level),
 
         "parting_plane": {
-
-            "origin":
-                model_center,
-
+            "origin": {
+                "x": plane_origin[0],
+                "y": plane_origin[1],
+                "z": plane_origin[2],
+            },
             "normal": {
-
-                "x": dx,
-                "y": dy,
-                "z": dz
-
-            }
-
+                "x": pull[0],
+                "y": pull[1],
+                "z": pull[2],
+            },
         },
 
-        # ----------------------------------------------------
-        # MODEL CENTER
-        # Used by frontend to align
-        # parting line with centered STL
-        # ----------------------------------------------------
+        "contours": contours,
+        "parting_line": contours,
 
-        "model_center":
-            model_center,
-
-        # ----------------------------------------------------
-        # STATISTICS
-        # ----------------------------------------------------
-
-        "statistics": {
-
-            "total_faces":
-                len(face_data),
-
-            "positive_faces":
-                positive_faces,
-
-            "negative_faces":
-                negative_faces,
-
-            "neutral_faces":
-                neutral_faces,
-
-            "total_edges":
-                len(edge_map),
-
-            "candidate_edges":
-                len(candidate_edges),
-
-            "filtered_edges":
-                len(filtered_edges),
-
-            "contour_count":
-                len(contours),
-
-            "closed_contours":
-                closed_contours,
-
-            "open_contours":
-                open_contours,
-
-            "total_parting_length":
-                total_parting_length
-
-        },
-
-        # ----------------------------------------------------
-        # MODEL BOUNDING BOX
-        # ----------------------------------------------------
-
-        "bounding_box":
-            bounding_box,
-
-        # ----------------------------------------------------
-        # ACTUAL PARTING CONTOURS
-        # ----------------------------------------------------
-
-        "parting_contours":
-            contours,
-
-        # ----------------------------------------------------
-        # COMPATIBILITY
-        # ----------------------------------------------------
-
-        "parting_edges":
-            filtered_edges
-
+        "contour_count": len(contours),
+        "total_length": float(total_length),
     }
+
+
+# Backward-compatible aliases for existing main.py variants.
+def analyze_parting(file_path, pull_vector=(0.0, 0.0, 1.0), **kwargs):
+    return analyze_parting_line(
+        file_path,
+        pull_vector=pull_vector,
+        **kwargs
+    )
+
+
+def analyze(file_path, pull_vector=(0.0, 0.0, 1.0), **kwargs):
+    return analyze_parting_line(
+        file_path,
+        pull_vector=pull_vector,
+        **kwargs
+    )

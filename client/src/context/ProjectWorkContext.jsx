@@ -9,24 +9,114 @@ import {
   collection,
   addDoc,
   deleteDoc,
+  getDocs,
+  where,
   doc,
   onSnapshot,
   orderBy,
   query,
   updateDoc,
+  setDoc,
 } from "firebase/firestore";
 
 import { db } from "../firebase/firebase";
 
 const ProjectWorkContext = createContext();
 
+/* =====================================================
+   DEFAULT PROJECT WORKS
+===================================================== */
+
+const DEFAULT_PROJECT_WORKS = {
+  "Final Die Design Data": [
+    "received",
+  ],
+
+  "Mould Base Data": [
+    "RFQ DATA",
+    "RM ORDER DATA",
+    "FINAL MFG DATA",
+  ],
+
+  "BOM": [
+    "DONE",
+  ],
+
+  "Cylinders": [
+    "DONE",
+  ],
+
+  "2D DWG": [
+    "fd insert",
+    "md insert",
+    "side cores",
+    "loose pice",
+  ],
+
+  "Core Pins": [
+    "2d dwg",
+    "spacer 2d dwg",
+  ],
+
+  "P20 Parts": [
+    "2d drawing",
+  ],
+
+  "H13 Parts": [
+    "2d drawing",
+  ],
+
+  "Coupler Order": [
+    "2d drawing",
+  ],
+
+  "Cooling Item": [
+    "2d drawing",
+  ],
+
+  "Ejector Pins": [
+    "sizeing order",
+  ],
+
+  "Allen Bolts": [
+    "sizing orders",
+    "springs",
+  ],
+
+  "Electrodes": [
+    "fd insert",
+    "md insert",
+    "side cores",
+    "loose inserts",
+    "ejector pins",
+    "core pins",
+  ],
+
+  "Wirecut Data": [
+    "fd insert",
+    "md insert",
+    "side core",
+    "loose inserts",
+  ],
+
+  "Name Plates": [
+    "order",
+  ],
+};
+
+
+/* =====================================================
+   PROVIDER
+===================================================== */
+
 export function ProjectWorkProvider({ children }) {
 
   const [works, setWorks] = useState([]);
 
-  // ==========================
-  // Realtime Works
-  // ==========================
+
+  /* ===================================================
+     FIREBASE REALTIME LISTENER
+  =================================================== */
 
   useEffect(() => {
 
@@ -39,14 +129,20 @@ export function ProjectWorkProvider({ children }) {
       q,
       (snapshot) => {
 
-        const data = snapshot.docs.map(
-          (doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          })
-        );
+        const data = snapshot.docs.map((item) => ({
+          id: item.id,
+          ...item.data(),
+        }));
 
         setWorks(data);
+
+      },
+      (error) => {
+
+        console.error(
+          "Project Works Listener Error:",
+          error
+        );
 
       }
     );
@@ -55,11 +151,20 @@ export function ProjectWorkProvider({ children }) {
 
   }, []);
 
-  // ==========================
-  // Add Work
-  // ==========================
+
+  /* ===================================================
+     ADD WORK
+     
+     IMPORTANT:
+     This is for MANUAL/CUSTOM works.
+     User can still add custom work normally.
+  =================================================== */
 
   const addWork = async (work) => {
+
+    if (!work) {
+      return;
+    }
 
     await addDoc(
       collection(db, "projectWorks"),
@@ -70,9 +175,6 @@ export function ProjectWorkProvider({ children }) {
         section: work.section,
 
         title: work.title,
-
-        description:
-          work.description || "",
 
         status: "Pending",
 
@@ -90,53 +192,78 @@ export function ProjectWorkProvider({ children }) {
 
   };
 
-  // ==========================
-  // Update Work
-  // ==========================
+
+  /* ===================================================
+     UPDATE WORK
+  =================================================== */
 
   const updateWork = async (
     id,
     data
   ) => {
 
+    if (!id) {
+      return;
+    }
+
     await updateDoc(
-      doc(db, "projectWorks", id),
+      doc(
+        db,
+        "projectWorks",
+        id
+      ),
       data
     );
 
   };
 
-  // ==========================
-  // Update Status
-  // ==========================
+
+  /* ===================================================
+     UPDATE STATUS
+  =================================================== */
 
   const updateStatus = async (
     id,
     status
   ) => {
 
+    if (!id) {
+      return;
+    }
+
     await updateDoc(
-      doc(db, "projectWorks", id),
+      doc(
+        db,
+        "projectWorks",
+        id
+      ),
       {
         status,
-        checked:
-          status === "Completed",
       }
     );
 
   };
 
-  // ==========================
-  // Update Remark
-  // ==========================
+
+  /* ===================================================
+     UPDATE REMARK
+  =================================================== */
 
   const updateRemark = async (
     id,
     remark
   ) => {
 
+    if (!id) {
+      return;
+    }
+
     await updateDoc(
-      doc(db, "projectWorks", id),
+      doc(
+        db,
+        "projectWorks",
+        id
+      ),
       {
         remark,
       }
@@ -144,15 +271,20 @@ export function ProjectWorkProvider({ children }) {
 
   };
 
-  // ==========================
-  // Toggle Checkbox
-  // ==========================
+
+  /* ===================================================
+     CHECKBOX / COMPLETE
+  =================================================== */
 
   const toggleWork = async (
     work
   ) => {
 
-    const newChecked =
+    if (!work?.id) {
+      return;
+    }
+
+    const nextChecked =
       !work.checked;
 
     await updateDoc(
@@ -163,30 +295,38 @@ export function ProjectWorkProvider({ children }) {
       ),
       {
 
-        checked: newChecked,
+        checked:
+          nextChecked,
 
-        status: newChecked
-          ? "Completed"
-          : "Pending",
+        status:
+          nextChecked
+            ? "Completed"
+            : "Pending",
 
       }
     );
 
   };
 
-  // ==========================
-  // Delete Work
-  // ==========================
+
+  /* ===================================================
+     DELETE WORK
+  =================================================== */
 
   const deleteWork = async (
     id
   ) => {
 
-    if (
-      !window.confirm(
+    if (!id) {
+      return;
+    }
+
+    const confirmed =
+      window.confirm(
         "Delete Work?"
-      )
-    ) {
+      );
+
+    if (!confirmed) {
       return;
     }
 
@@ -200,9 +340,342 @@ export function ProjectWorkProvider({ children }) {
 
   };
 
-  // ==========================
-  // Project Wise Works
-  // ==========================
+
+  /* ===================================================
+     CREATE SAFE FIREBASE DOCUMENT ID
+     
+     IMPORTANT:
+     Same project + same section + same title
+     will ALWAYS generate the same document ID.
+
+     Therefore refresh / repeated function calls
+     cannot create duplicate default works.
+  =================================================== */
+
+  const createDefaultWorkId = (
+    projectId,
+    section,
+    title
+  ) => {
+
+    const projectKey =
+      encodeURIComponent(
+        String(projectId)
+          .trim()
+      );
+
+    const sectionKey =
+      encodeURIComponent(
+        String(section)
+          .trim()
+          .toLowerCase()
+      );
+
+    const titleKey =
+      encodeURIComponent(
+        String(title)
+          .trim()
+          .toLowerCase()
+      );
+
+    return (
+      `default__${projectKey}__${sectionKey}__${titleKey}`
+    );
+
+  };
+
+
+  /* ===================================================
+     ENSURE DEFAULT WORKS
+
+     THIS IS THE MAIN FIX
+  =================================================== */
+
+  const ensureDefaultWorks = async (
+    projectId
+  ) => {
+
+    if (
+      projectId === undefined ||
+      projectId === null ||
+      String(projectId).trim() === ""
+    ) {
+      return;
+    }
+
+    try {
+
+      /* -----------------------------------------------
+         SUPPORT STRING + NUMBER PROJECT ID
+      ------------------------------------------------ */
+
+      const projectIds = [
+        projectId,
+      ];
+
+      const numericProjectId =
+        Number(projectId);
+
+      if (
+        Number.isFinite(
+          numericProjectId
+        ) &&
+        String(
+          numericProjectId
+        ) ===
+          String(projectId)
+      ) {
+
+        if (
+          !projectIds.some(
+            (value) =>
+              String(value) ===
+              String(
+                numericProjectId
+              )
+          )
+        ) {
+
+          projectIds.push(
+            numericProjectId
+          );
+
+        }
+
+      }
+
+
+      /* -----------------------------------------------
+         LOAD EXISTING WORKS
+         
+         We check BOTH string and number
+         project IDs so old Firebase data
+         also doesn't get duplicated.
+      ------------------------------------------------ */
+
+      const existing = [];
+
+      for (
+        const value of projectIds
+      ) {
+
+        const q =
+          query(
+            collection(
+              db,
+              "projectWorks"
+            ),
+            where(
+              "projectId",
+              "==",
+              value
+            )
+          );
+
+        const snapshot =
+          await getDocs(q);
+
+        snapshot.docs.forEach(
+          (item) => {
+
+            existing.push({
+              id: item.id,
+              ...item.data(),
+            });
+
+          }
+        );
+
+      }
+
+
+      /* -----------------------------------------------
+         CREATE EXISTING WORK KEY SET
+      ------------------------------------------------ */
+
+      const existingKeys =
+        new Set();
+
+      existing.forEach(
+        (item) => {
+
+          const section =
+            String(
+              item.section || ""
+            )
+              .trim()
+              .toLowerCase();
+
+          const title =
+            String(
+              item.title || ""
+            )
+              .trim()
+              .toLowerCase();
+
+          const key =
+            `${section}::${title}`;
+
+          existingKeys.add(
+            key
+          );
+
+        }
+      );
+
+
+      /* -----------------------------------------------
+         CREATE DEFAULT WORKS
+         
+         IMPORTANT:
+         setDoc() + fixed document ID
+         replaces addDoc() here.
+         
+         Same work can never create
+         another Firebase document.
+      ------------------------------------------------ */
+
+      for (
+        const [
+          section,
+          titles,
+        ] of Object.entries(
+          DEFAULT_PROJECT_WORKS
+        )
+      ) {
+
+        for (
+          const title of titles
+        ) {
+
+          const sectionKey =
+            String(section)
+              .trim()
+              .toLowerCase();
+
+          const titleKey =
+            String(title)
+              .trim()
+              .toLowerCase();
+
+          const existingKey =
+            `${sectionKey}::${titleKey}`;
+
+
+          /* -------------------------------------------
+             OLD / EXISTING WORK FOUND
+          ------------------------------------------- */
+
+          if (
+            existingKeys.has(
+              existingKey
+            )
+          ) {
+
+            continue;
+
+          }
+
+
+          /* -------------------------------------------
+             FIXED DOCUMENT ID
+          ------------------------------------------- */
+
+          const defaultWorkId =
+            createDefaultWorkId(
+              projectId,
+              section,
+              title
+            );
+
+
+          const workRef =
+            doc(
+              db,
+              "projectWorks",
+              defaultWorkId
+            );
+
+
+          /* -------------------------------------------
+             CREATE ONLY ONCE
+          ------------------------------------------- */
+
+          await setDoc(
+            workRef,
+            {
+
+              projectId:
+
+                projectId,
+
+              section:
+
+                section,
+
+              title:
+
+                title,
+
+              status:
+
+                "Pending",
+
+              remark:
+
+                "",
+
+              checked:
+
+                false,
+
+              isCustom:
+
+                false,
+
+              createdAt:
+
+                Date.now(),
+
+            },
+            {
+              merge: false,
+            }
+          );
+
+
+          /* -------------------------------------------
+             ADD TO LOCAL CHECK SET
+             
+             This prevents duplicate creation
+             during the same function execution.
+          ------------------------------------------- */
+
+          existingKeys.add(
+            existingKey
+          );
+
+        }
+
+      }
+
+    } catch (error) {
+
+      console.error(
+        "Default project works creation failed:",
+        error
+      );
+
+      throw error;
+
+    }
+
+  };
+
+
+  /* ===================================================
+     GET PROJECT WORKS
+  =================================================== */
 
   const getProjectWorks = (
     projectId
@@ -210,15 +683,18 @@ export function ProjectWorkProvider({ children }) {
 
     return works.filter(
       (item) =>
-        item.projectId ===
-        projectId
+        String(
+          item.projectId
+        ) ===
+        String(projectId)
     );
 
   };
 
-  // ==========================
-  // Section Wise Works
-  // ==========================
+
+  /* ===================================================
+     GET SECTION WORKS
+  =================================================== */
 
   const getSectionWorks = (
     projectId,
@@ -228,160 +704,23 @@ export function ProjectWorkProvider({ children }) {
     return works.filter(
       (item) =>
 
-        item.projectId ===
-          projectId &&
+        String(
+          item.projectId
+        ) ===
+        String(projectId)
+
+        &&
 
         item.section ===
-          section
+        section
     );
 
   };
 
-  // ==========================
-  // Section Progress
-  // ==========================
 
-  const getSectionProgress = (
-    projectId,
-    section
-  ) => {
-
-    const sectionWorks =
-      getSectionWorks(
-        projectId,
-        section
-      );
-
-    const total =
-      sectionWorks.length;
-
-    const completed =
-      sectionWorks.filter(
-        (work) =>
-          work.status ===
-            "Completed" ||
-          work.checked === true
-      ).length;
-
-    const progress =
-      total === 0
-        ? 0
-        : Math.round(
-            (completed / total) *
-              100
-          );
-
-    let status =
-      "Pending";
-
-    if (total === 0) {
-
-      status = "Pending";
-
-    } else if (
-      completed === total
-    ) {
-
-      status = "Completed";
-
-    } else if (
-      sectionWorks.some(
-        (work) =>
-          work.status ===
-          "Running"
-      )
-    ) {
-
-      status = "Running";
-
-    } else {
-
-      status = "Pending";
-
-    }
-
-    return {
-      total,
-      completed,
-      progress,
-      status,
-    };
-
-  };
-
-  // ==========================
-  // Project Progress
-  // ==========================
-
-  const getProjectProgress = (
-    projectId
-  ) => {
-
-    const projectWorks =
-      getProjectWorks(
-        projectId
-      );
-
-    const total =
-      projectWorks.length;
-
-    const completed =
-      projectWorks.filter(
-        (work) =>
-          work.status ===
-            "Completed" ||
-          work.checked === true
-      ).length;
-
-    const progress =
-      total === 0
-        ? 0
-        : Math.round(
-            (completed / total) *
-              100
-          );
-
-    let status =
-      "Pending";
-
-    if (total === 0) {
-
-      status = "Pending";
-
-    } else if (
-      completed === total
-    ) {
-
-      status = "Completed";
-
-    } else if (
-      projectWorks.some(
-        (work) =>
-          work.status ===
-          "Running"
-      )
-    ) {
-
-      status = "Running";
-
-    } else {
-
-      status = "Pending";
-
-    }
-
-    return {
-      total,
-      completed,
-      progress,
-      status,
-    };
-
-  };
-
-  // ==========================
-  // Provider
-  // ==========================
+  /* ===================================================
+     CONTEXT VALUE
+  =================================================== */
 
   return (
 
@@ -402,13 +741,11 @@ export function ProjectWorkProvider({ children }) {
 
         toggleWork,
 
+        ensureDefaultWorks,
+
         getProjectWorks,
 
         getSectionWorks,
-
-        getSectionProgress,
-
-        getProjectProgress,
 
       }}
     >
@@ -421,5 +758,12 @@ export function ProjectWorkProvider({ children }) {
 
 }
 
+
+/* =====================================================
+   HOOK
+===================================================== */
+
 export const useProjectWork = () =>
-  useContext(ProjectWorkContext);
+  useContext(
+    ProjectWorkContext
+  );

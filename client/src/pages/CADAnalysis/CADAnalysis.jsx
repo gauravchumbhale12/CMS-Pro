@@ -12,7 +12,7 @@ import CADViewer from "../../components/CADViewer/CADViewer";
    BACKEND
 ========================================================= */
 
-const API_URL = "https://cms-pro-backend.onrender.com";
+const API_URL = "http://127.0.0.1:8000";
 
 
 /* =========================================================
@@ -262,12 +262,10 @@ async function getApiError(response) {
 
 
   if (response.status === 404) {
-
     return (
-      "Parting Line API not found on the backend. " +
-      "Please redeploy cms-pro-backend on Render."
+      message ||
+      "Parting Line API not found on the local CAD backend."
     );
-
   }
 
 
@@ -324,68 +322,22 @@ async function getApiError(response) {
  */
 
 function normalizePartingLineResponse(data) {
-
   if (!data) {
     return null;
   }
 
-
-  const partingLine =
-    data.parting_line || data;
-
-
-  if (!partingLine) {
-    return null;
-  }
-
-
-  const edges =
-    Array.isArray(
-      partingLine.parting_edges
-    )
-      ? partingLine.parting_edges
-      : [];
-
-
-  /*
-   * If backend already returns contours,
-   * keep them.
-   */
-
-  if (
-    Array.isArray(
-      partingLine.parting_contours
-    )
-  ) {
-
+  // The current local backend returns the actual parting result
+  // directly: direction, undercut, parting_plane, contours,
+  // parting_edges, etc. Keep that structure intact for CADViewer.
+  if (data.parting_line && typeof data.parting_line === "object") {
     return {
-      ...partingLine,
-      parting_contours:
-        partingLine.parting_contours
+      ...data.parting_line,
+      parting_direction:
+        data.parting_direction || data.parting_line.direction,
     };
-
   }
 
-
-  /*
-   * Convert parting_edges
-   * into one contour.
-   */
-
-  return {
-
-    ...partingLine,
-
-    parting_contours: [
-
-      {
-        edges
-      }
-
-    ]
-
-  };
-
+  return data;
 }
 
 
@@ -421,6 +373,24 @@ function CADAnalysis() {
 
   const [partingLineError, setPartingLineError] =
     useState("");
+
+  // Pull / die-opening direction.
+  const [pullVector, setPullVector] = useState({
+    x: 0,
+    y: 0,
+    z: 1,
+  });
+
+  const setPresetVector = (x, y, z) => {
+    setPullVector({ x, y, z });
+  };
+
+  const updatePullVector = (axis, value) => {
+    setPullVector((current) => ({
+      ...current,
+      [axis]: value,
+    }));
+  };
 
 
   /* =======================================================
@@ -545,246 +515,206 @@ function CADAnalysis() {
   const handleAnalyze = async () => {
 
     if (!selectedFile) {
-
-      setError(
-        "Please select a STEP file first."
-      );
-
+      setError("Please select a STEP file first.");
       return;
-
     }
 
-
     setLoading(true);
-
     setError("");
-
     setPartingLineError("");
-
     setAnalysis(null);
-
     setPartingLineResult(null);
 
+    const directionMagnitude = Math.sqrt(
+      Number(pullVector.x) ** 2 +
+      Number(pullVector.y) ** 2 +
+      Number(pullVector.z) ** 2
+    );
+
+    if (!Number.isFinite(directionMagnitude) || directionMagnitude < 1e-9) {
+      setError("Pull direction vector cannot be 0,0,0.");
+      setLoading(false);
+      return;
+    }
 
     try {
+      // =====================================================
+      // 1. ANALYZE STEP
+      // =====================================================
 
-      /* =================================================
-         1. ANALYZE STEP
-      ================================================= */
+      const analysisFormData = new FormData();
+      analysisFormData.append("file", selectedFile);
 
-      const formData =
-        new FormData();
-
-
-      formData.append(
-        "file",
-        selectedFile
+      console.log(
+        "CAD API:",
+        `${API_URL}/api/analyze-step`
       );
 
+      console.time("CAD analyze-step");
 
-      const analysisResponse =
-        await fetch(
-          `${API_URL}/api/analyze-step`,
-          {
-            method: "POST",
-            body: formData,
-          }
-        );
-
+      const analysisResponse = await fetch(
+        `${API_URL}/api/analyze-step`,
+        {
+          method: "POST",
+          body: analysisFormData,
+        }
+      );
 
       if (!analysisResponse.ok) {
-
         throw new Error(
-          await getApiError(
-            analysisResponse
-          )
+          await getApiError(analysisResponse)
         );
-
       }
 
+      const analysisData = await analysisResponse.json();
+      console.timeEnd("CAD analyze-step");
 
-      const analysisData =
-        await analysisResponse.json();
-
-
-      setAnalysis(
+      console.log(
+        "Analyze STEP Response:",
         analysisData
       );
 
+      setAnalysis(analysisData);
 
-      /* =================================================
-         2. CONVERT STEP → STL
-      ================================================= */
+      // =====================================================
+      // 2. PREPARE STL + PARTING LINE REQUESTS
+      // =====================================================
 
-      const stlFormData =
-        new FormData();
+      const stlFormData = new FormData();
+      stlFormData.append("file", selectedFile);
 
+      const partingFormData = new FormData();
+      partingFormData.append("file", selectedFile);
+      partingFormData.append("x", String(Number(pullVector.x) || 0));
+      partingFormData.append("y", String(Number(pullVector.y) || 0));
+      partingFormData.append("z", String(Number(pullVector.z) || 0));
 
-      stlFormData.append(
-        "file",
-        selectedFile
+      console.log(
+        "Parting Vector:",
+        pullVector
       );
 
+      console.log(
+        "CAD API:",
+        `${API_URL}/api/convert-step-to-stl`
+      );
 
-      const stlResponse =
-        await fetch(
-          `${API_URL}/api/convert-step-to-stl`,
-          {
-            method: "POST",
-            body: stlFormData,
-          }
-        );
+      console.log(
+        "CAD API:",
+        `${API_URL}/api/parting-line`
+      );
 
+      console.time("CAD STL + Parting");
+
+      // Start both requests together.
+      const stlPromise = fetch(
+        `${API_URL}/api/convert-step-to-stl`,
+        {
+          method: "POST",
+          body: stlFormData,
+        }
+      );
+
+      const partingPromise = fetch(
+        `${API_URL}/api/parting-line`,
+        {
+          method: "POST",
+          body: partingFormData,
+        }
+      );
+
+      // =====================================================
+      // 3. WAIT FOR BOTH REQUESTS
+      // =====================================================
+
+      const [stlResponse, partingResponse] =
+        await Promise.all([
+          stlPromise,
+          partingPromise,
+        ]);
+
+      // =====================================================
+      // 4. STL RESPONSE
+      // =====================================================
 
       if (!stlResponse.ok) {
-
         throw new Error(
-          await getApiError(
-            stlResponse
-          )
+          await getApiError(stlResponse)
         );
-
       }
 
+      const stlBlob = await stlResponse.blob();
 
-      /* =================================================
-         3. RECEIVE STL
-      ================================================= */
-
-      const stlBlob =
-        await stlResponse.blob();
-
-
-      /* =================================================
-         4. CREATE BROWSER URL
-      ================================================= */
+      console.log(
+        "STL received:",
+        stlBlob.size,
+        "bytes"
+      );
 
       const newStlUrl =
-        URL.createObjectURL(
-          stlBlob
-        );
-
-
-      /* =================================================
-         5. CLEAN OLD URL
-      ================================================= */
+        URL.createObjectURL(stlBlob);
 
       if (stlUrl) {
-
-        URL.revokeObjectURL(
-          stlUrl
-        );
-
+        URL.revokeObjectURL(stlUrl);
       }
 
+      setStlUrl(newStlUrl);
 
-      setStlUrl(
-        newStlUrl
-      );
-
-
-      /* =================================================
-         6. PARTING LINE
-      ================================================= */
-
-      const partingFormData =
-        new FormData();
-
-
-      partingFormData.append(
-        "file",
-        selectedFile
-      );
-
-
-      const partingResponse =
-        await fetch(
-          `${API_URL}/api/parting-line`,
-          {
-            method: "POST",
-            body: partingFormData,
-          }
-        );
-
-
-      /*
-       * IMPORTANT:
-       *
-       * Parting line failure should NOT destroy
-       * the already loaded CAD model.
-       */
+      // =====================================================
+      // 5. PARTING LINE RESPONSE
+      // =====================================================
 
       if (!partingResponse.ok) {
-
         const apiError =
-          await getApiError(
-            partingResponse
-          );
+          await getApiError(partingResponse);
 
         console.error(
           "Parting line API error:",
           apiError
         );
 
-        setPartingLineError(
-          apiError
-        );
-
+        setPartingLineError(apiError);
         setPartingLineResult(null);
+      } else {
+        const partingData =
+          await partingResponse.json();
 
-        return;
-
-      }
-
-
-      /* =================================================
-         7. PARTING LINE RESPONSE
-      ================================================= */
-
-      const partingData =
-        await partingResponse.json();
-
-
-      console.log(
-        "Parting Line Response:",
-        partingData
-      );
-
-
-      /* =================================================
-         8. NORMALIZE RESPONSE
-      ================================================= */
-
-      const normalizedPartingLine =
-        normalizePartingLineResponse(
+        console.log(
+          "PARTING LINE RESPONSE:",
           partingData
         );
 
+        const normalizedPartingLine =
+          normalizePartingLineResponse(
+            partingData
+          );
 
-      setPartingLineResult(
-        normalizedPartingLine
-      );
+        setPartingLineResult(
+          normalizedPartingLine
+        );
 
+        console.log(
+          "FINAL PARTING LINE:",
+          normalizedPartingLine
+        );
+      }
+
+      console.timeEnd("CAD STL + Parting");
 
     } catch (err) {
-
       console.error(
         "CAD analysis error:",
         err
       );
 
-
       setError(
-        err.message ||
+        err?.message ||
         "Something went wrong."
       );
 
     } finally {
-
       setLoading(false);
-
     }
-
   };
 
 
@@ -992,6 +922,133 @@ function CADAnalysis() {
             )}
 
 
+            {/* =================================================
+                PULL / DIE-OPENING VECTOR
+            ================================================= */}
+
+            <div
+              className="pull-vector-panel"
+              style={{
+                marginTop: "18px",
+                padding: "16px",
+                border: "1px solid rgba(148, 163, 184, 0.18)",
+                borderRadius: "12px",
+                background: "rgba(2, 6, 23, 0.55)",
+              }}
+            >
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: 0 }}>
+                    Die Opening / Parting Direction
+                  </h3>
+                  <p
+                    style={{
+                      margin: "5px 0 0",
+                      opacity: 0.7,
+                    }}
+                  >
+                    Enter the pull vector used for undercut and parting-plane analysis.
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {[
+                    ["Z+", 0, 0, 1],
+                    ["Z-", 0, 0, -1],
+                    ["X+", 1, 0, 0],
+                    ["X-", -1, 0, 0],
+                    ["Y+", 0, 1, 0],
+                    ["Y-", 0, -1, 0],
+                  ].map(([label, x, y, z]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setPresetVector(x, y, z)}
+                      style={{
+                        padding: "7px 11px",
+                        borderRadius: "8px",
+                        border: "1px solid rgba(96, 165, 250, 0.35)",
+                        background: "rgba(37, 99, 235, 0.16)",
+                        color: "inherit",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: "12px",
+                  marginTop: "14px",
+                }}
+              >
+                {["x", "y", "z"].map((axis) => (
+                  <label
+                    key={axis}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "6px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>{axis.toUpperCase()}</span>
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={pullVector[axis]}
+                      onChange={(event) =>
+                        updatePullVector(
+                          axis,
+                          event.target.value
+                        )
+                      }
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid rgba(148, 163, 184, 0.25)",
+                        background: "#020617",
+                        color: "inherit",
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div
+                style={{
+                  marginTop: "10px",
+                  fontFamily: "monospace",
+                  opacity: 0.8,
+                }}
+              >
+                Vector: ({pullVector.x}, {pullVector.y}, {pullVector.z})
+              </div>
+            </div>
+
+
             {/* ANALYZE BUTTON */}
 
             <button
@@ -1016,50 +1073,14 @@ function CADAnalysis() {
 
           {/* =================================================
               CAD VIEWER
+              IMPORTANT: CADViewer already contains its own card/header.
+              Do NOT wrap it in another CAD viewer card.
           ================================================= */}
 
-          <section className="cad-viewer-section">
-
-            <div className="section-heading">
-
-              <div>
-
-                <h2>
-                  📦 CAD Model View
-                </h2>
-
-                <p>
-                  Interactive 3D model preview
-                </p>
-
-              </div>
-
-
-              <div className="viewer-status">
-
-                <span />
-
-                {stlUrl
-                  ? "Model Loaded"
-                  : "Ready"}
-
-              </div>
-
-            </div>
-
-
-            <div className="cad-viewer-container">
-
-              <CADViewer
-                stlUrl={stlUrl}
-                partingLine={
-                  partingLineResult
-                }
-              />
-
-            </div>
-
-          </section>
+          <CADViewer
+            stlUrl={stlUrl}
+            partingLine={partingLineResult}
+          />
 
 
           {/* =================================================
@@ -1283,31 +1304,33 @@ function CADAnalysis() {
                     <div className="result-box">
 
                       <span>
-                        Parting Direction
+                        Pull Direction
                       </span>
 
                       <strong>
-
                         {[
-                          partingLineResult
-                            .parting_direction?.x,
-
-                          partingLineResult
-                            .parting_direction?.y,
-
-                          partingLineResult
-                            .parting_direction?.z,
-
+                          partingLineResult?.parting_direction?.x ?? partingLineResult?.direction?.x,
+                          partingLineResult?.parting_direction?.y ?? partingLineResult?.direction?.y,
+                          partingLineResult?.parting_direction?.z ?? partingLineResult?.direction?.z,
                         ]
-                          .map((value) =>
-                            Number(
-                              value ?? 0
-                            ).toFixed(3)
-                          )
+                          .map((value) => Number(value ?? 0).toFixed(3))
                           .join(", ")}
-
                       </strong>
 
+                    </div>
+
+                    <div className="result-box">
+                      <span>Undercut Detected</span>
+                      <strong>
+                        {partingLineResult?.undercut?.detected ? "Yes" : "No"}
+                      </strong>
+                    </div>
+
+                    <div className="result-box">
+                      <span>Undercut Start Level</span>
+                      <strong>
+                        {partingLineResult?.undercut?.start_projection ?? "-"}
+                      </strong>
                     </div>
 
 

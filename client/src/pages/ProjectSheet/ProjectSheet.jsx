@@ -384,17 +384,13 @@ function ProjectSheet() {
 
           <div className="sheet-title">
 
-            <div className="sheet-title-badge">
-              PROJECT MANAGEMENT
-            </div>
+         
 
             <h1>
               Project Work Register
             </h1>
 
-            <p>
-              Manufacturing Project Management
-            </p>
+          
 
           </div>
 

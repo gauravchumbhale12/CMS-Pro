@@ -1,43 +1,123 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../../components/Sidebar/Sidebar";
+import { useProject } from "../../context/ProjectContext";
+import { useProjectWork } from "../../context/ProjectWorkContext";
+import { useAuth } from "../../context/AuthContext";
+import logo from "../../assets/logo-icon.png";
 import "./Reports.css";
 
-import ReportCards from "../../components/Reports/ReportCards";
-import ProjectPieChart from "../../components/Reports/ProjectPieChart";
-import TaskBarChart from "../../components/Reports/TaskBarChart";
-import RecentActivity from "../../components/Reports/RecentActivity";
-import ExportButtons from "../../components/Reports/ExportButtons";
-
-function Reports() {
-  return (
-    <div style={{ display: "flex" }}>
-      <Sidebar />
-
-      <div className="reports-page">
-
-        <h1 className="reports-title">
-          📊 Reports Dashboard
-        </h1>
-
-        <div className="reports-content">
-
-          <ReportCards />
-
-          <div className="export-row">
-            <ExportButtons />
-          </div>
-
-          <div className="chart-row">
-            <ProjectPieChart />
-            <TaskBarChart />
-          </div>
-
-          <RecentActivity />
-
-        </div>
-
-      </div>
-    </div>
-  );
+const COMPANY = "OM SAI MOULDS & PLASTICS PVT. LTD.";
+const SECTIONS = ["Final Die Design Data", "Mould Base Data", "BOM", "Cylinders", "2D DWG", "Core Pins", "P20 Parts", "H13 Parts", "Coupler Order", "Cooling Item", "Ejector Pins", "Allen Bolts", "Electrodes", "Wirecut Data", "Name Plates", "Notes"];
+const REPORTS = [
+  ["master", "Master Project Report"], ["progress", "Project Progress"],
+  ["matrix", "Manufacturing Matrix"], ["workPending", "Pending Works"],
+  ["workDone", "Completed Works"], ["overdue", "Overdue Projects"],
+  ["individual", "Individual Project"], ["customer", "Customer Wise"],
+  ["running", "Running Projects"], ["completed", "Completed Projects"], ["pending", "Pending Projects"],
+];
+const text = (value) => String(value ?? "");
+const lower = (value) => text(value).toLowerCase();
+function stats(works) {
+  const total = works.length;
+  const done = works.filter(w => w.checked === true).length;
+  return { total, done, pending: total - done, percent: total ? Math.round(done / total * 100) : 0 };
 }
-
+function dateKey(value) {
+  if (!value) return "";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const d = typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function dateLabel(value) { const d = dateKey(value); return d ? d.split("-").reverse().join("/") : "—"; }
+function Progress({ value, total }) {
+  return <div className="rc-progress"><strong>{total ? `${value}%` : "—"}</strong><div className="rc-track"><div style={{width: `${value}%`, background: value === 100 ? "#22c55e" : "#60a5fa"}} /></div></div>;
+}
+function Reports() {
+  const navigate = useNavigate();
+  const { projects } = useProject();
+  const { getProjectWorks } = useProjectWork();
+  const { currentUser } = useAuth();
+  const [report, setReport] = useState("master");
+  const [search, setSearch] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [status, setStatus] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [section, setSection] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [today, setToday] = useState(() => dateKey(new Date()));
+  const title = REPORTS.find(r => r[0] === report)[1];
+  const all = Array.isArray(projects) ? projects : [];
+  const customers = [...new Set(all.map(p => p.client).filter(Boolean))].sort();
+  const isWork = ["workPending", "workDone", "individual"].includes(report);
+  const selected = all.filter(p => {
+    const match = [p.projectId,p.name,p.client].some(v => lower(v).includes(lower(search.trim())));
+    const end = dateKey(p.end);
+    return match && (!customer || p.client === customer) && (!status || p.status === status)
+      && (!projectId || text(p.id) === projectId)
+      && (!["running","completed","pending"].includes(report) || lower(p.status) === report)
+      && (report !== "overdue" || (end && end < today && lower(p.status) !== "completed"));
+  }).sort((a,b) => report === "customer" ? text(a.client).localeCompare(text(b.client)) || text(a.projectId).localeCompare(text(b.projectId),undefined,{numeric:true}) : text(a.projectId).localeCompare(text(b.projectId),undefined,{numeric:true}));
+  const data = selected.map(p => { const works = getProjectWorks(p.id); return {p, works, ...stats(works)}; });
+  const totals = stats(data.flatMap(d => d.works));
+  const sectionNames = [...new Set([...SECTIONS, ...data.flatMap(d => d.works.map(w => w.section).filter(Boolean))])];
+  const workData = data.flatMap(d => d.works.filter(w => (!section || w.section === section) && (report !== "workPending" || w.checked !== true) && (report !== "workDone" || w.checked === true)).map(w => ({p:d.p,w})));
+  const showRows = report !== "individual" || Boolean(projectId);
+  let headers, rows;
+  if (report === "matrix") {
+    headers = ["WO No.","Project", ...sectionNames, "Overall"];
+    rows = data.map(d => [d.p.projectId ?? "—",d.p.name ?? "—",...sectionNames.map(s => { const v=stats(d.works.filter(w=>w.section===s)); return v.total ? `${v.percent}% (${v.done}/${v.total})` : "—"; }),d.total ? `${d.percent}%` : "—"]);
+  } else if (isWork) {
+    headers = ["WO No.","Project","Section","Work","Status","Remark","Delivery Date"];
+    rows = showRows ? workData.map(({p,w}) => [p.projectId ?? "—",p.name ?? "—",w.section || "—",w.title || "—",w.checked === true ? "Completed" : "Pending",w.remark || "—",dateLabel(p.end)]) : [];
+  } else {
+    headers = ["WO No.","Project","Customer","Status","Start Date","Delivery Date","Total Works","Completed","Pending","Progress"];
+    rows = data.map(d => [d.p.projectId ?? "—",d.p.name ?? "—",d.p.client ?? "—",d.p.status ?? "—",dateLabel(d.p.start),dateLabel(d.p.end),d.total,d.done,d.pending,d.total ? `${d.percent}%` : "—"]);
+  }
+  const reset = () => {setSearch("");setCustomer("");setStatus("");setProjectId("");setSection("");setToday(dateKey(new Date()));};
+  const filename = title.replace(/\s+/g,"_");
+  const meta = () => [[COMPANY],[title],["Generated",new Date().toLocaleString("en-IN")],["Generated By",currentUser?.name || "—"],["Projects",data.length,"Report rows",rows.length]];
+  async function exportExcel() {
+    setBusy(true);
+    try {
+      const XLSX = await import("xlsx");
+      const ws = XLSX.utils.aoa_to_sheet([...meta(),[],headers,...rows]);
+      ws["!cols"] = headers.map((h,i)=>({wch:Math.min(45,Math.max(14,h.length+2,...rows.map(r=>text(r[i]).length+2)))}));
+      ws["!merges"] = [0,1].map(r=>({s:{r,c:0},e:{r,c:headers.length-1}}));
+      ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:6,c:0},e:{r:6+rows.length,c:headers.length-1}})};
+      const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Report"); XLSX.writeFile(wb,`${filename}.xlsx`);
+    } catch(e) {console.error(e);alert("Excel export failed.");} finally {setBusy(false);}
+  }
+  async function exportPDF() {
+    setBusy(true);
+    try {
+      const {jsPDF}=await import("jspdf"); const {autoTable}=await import("jspdf-autotable");
+      const doc=new jsPDF({orientation:"landscape",format:report === "matrix" ? "a3" : "a4",unit:"mm"});
+      const img=await fetch(logo).then(r=>{if(!r.ok) throw Error("Logo unavailable");return r.blob();});
+      const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(img);});
+      const prop=doc.getImageProperties(image); const scale=Math.min(18/prop.width,18/prop.height);
+      const groups=report === "matrix" ? Array.from({length:Math.ceil((headers.length-3)/6)},(_,i)=>[0,1,...Array.from({length:Math.min(6,headers.length-3-i*6)},(_,j)=>2+i*6+j),headers.length-1]) : [headers.map((_,i)=>i)];
+      groups.forEach((indices,i)=>{
+        if(i) doc.addPage();
+        autoTable(doc,{head:[indices.map(j=>headers[j])],body:rows.map(r=>indices.map(j=>r[j])),startY:34,margin:{top:34,bottom:15,left:10,right:10},theme:"grid",styles:{fontSize:8,cellPadding:2,overflow:"linebreak"},headStyles:{fillColor:[19,27,45]},didDrawPage:()=>{
+          const width=doc.internal.pageSize.getWidth();doc.addImage(image,"PNG",10,7,prop.width*scale,prop.height*scale);doc.setFontSize(15);doc.setTextColor(25,35,50);doc.text(COMPANY,width/2,13,{align:"center"});doc.setFontSize(11);doc.text(title+(groups.length>1?` (${i+1}/${groups.length})`:""),width/2,21,{align:"center"});doc.setFontSize(8);doc.text(`Generated: ${new Date().toLocaleString("en-IN")} | By: ${currentUser?.name || "-"}`,10,29);
+        }});
+      });
+      const count=doc.getNumberOfPages(); for(let i=1;i<=count;i++){doc.setPage(i);doc.setFontSize(8);doc.text(`Page ${i} of ${count}`,doc.internal.pageSize.getWidth()-10,doc.internal.pageSize.getHeight()-6,{align:"right"});}doc.save(`${filename}.pdf`);
+    } catch(e){console.error(e);alert("PDF export failed.");} finally{setBusy(false);}
+  }
+  return <div className="rc-layout"><Sidebar/><main className="rc-page">
+    <header className="rc-heading"><div><h1>Reports Center</h1><p>{COMPANY}</p></div><span className="rc-live">● Live project data</span></header>
+    <nav className="rc-tabs" aria-label="Report selection">{REPORTS.map(([id,label])=><button key={id} className={report===id?"active":""} aria-pressed={report===id} onClick={()=>{setReport(id);reset();}}>{label}</button>)}</nav>
+    <section className="rc-panel">
+      <div className="rc-toolbar"><div><h2>{title}</h2><p>{rows.length} report rows</p></div><div className="rc-actions"><button className="excel" disabled={busy||!rows.length} onClick={exportExcel}>Excel</button><button className="pdf" disabled={busy||!rows.length} onClick={exportPDF}>PDF</button><button disabled={!rows.length} onClick={()=>window.print()}>Print</button></div></div>
+      <div className="rc-filters"><input aria-label="Search projects" placeholder="Search WO / Project / Customer" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Customer" value={customer} onChange={e=>setCustomer(e.target.value)}><option value="">All Customers</option>{customers.map(c=><option key={c}>{c}</option>)}</select><select aria-label="Project status" value={status} onChange={e=>setStatus(e.target.value)} disabled={["running","completed","pending"].includes(report)}><option value="">All Status</option>{["Running","Completed","Pending"].map(s=><option key={s}>{s}</option>)}</select><select aria-label="Project" value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">{report==="individual"?"Select Project":"All Projects"}</option>{all.map(p=><option key={p.id} value={text(p.id)}>{p.projectId} — {p.name}</option>)}</select>{isWork&&<select aria-label="Section" value={section} onChange={e=>setSection(e.target.value)}><option value="">All Sections</option>{sectionNames.map(s=><option key={s}>{s}</option>)}</select>}<button onClick={reset}>Reset</button></div>
+      <div className="rc-print"><img src={logo} alt="Company logo"/><h2>{COMPANY}</h2><h3>{title}</h3><p>Generated by {currentUser?.name || "—"}</p></div>
+      <div className="rc-summary">{showRows ? <><span>Projects <b>{data.length}</b></span><span>Total works <b>{totals.total}</b></span><span>Completed <b className="rc-green">{totals.done}</b></span><span>Pending <b className="rc-yellow">{totals.pending}</b></span><span>Overall <b>{totals.total?`${totals.percent}%`:"—"}</b></span></> : <span>Select a project to view its work register.</span>}</div>
+      <p className="rc-note">{report==="overdue"?`Delivery date before ${dateLabel(today)} and project status not Completed. `:""}Progress uses checked works; — means no work records. Summary covers all works of the selected projects.</p>
+      <div className="rc-scroll"><table className={report==="matrix"?"rc-table rc-matrix":"rc-table"}><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}{report!=="matrix"&&<th className="rc-action-col">Action</th>}</tr></thead><tbody>{!rows.length?<tr><td colSpan={headers.length+(report==="matrix"?0:1)} className="rc-empty">{showRows?"No matching records.":"Select a project above."}</td></tr>:rows.map((r,i)=><tr key={isWork?workData[i].w.id:data[i].p.id}>{r.map((v,j)=><td key={j}>{report==="matrix"&&j>=2 ? <span className={`rc-matrix-value ${v==="—"?"none":text(v).startsWith("100%")?"done":text(v).startsWith("0%")?"zero":"partial"}`}>{v}</span> : !isWork&&report!=="matrix"&&j===9 ? <Progress value={data[i].percent} total={data[i].total}/> : <span className={v==="Completed"?"rc-green":v==="Pending"?"rc-yellow":""}>{v}</span>}</td>)}{report!=="matrix"&&<td className="rc-action-col"><button onClick={()=>navigate(`/project-sheet/${isWork?workData[i].p.id:data[i].p.id}`)}>View ↗</button></td>}</tr>)}</tbody></table></div>
+    </section>
+  </main></div>;
+}
 export default Reports;

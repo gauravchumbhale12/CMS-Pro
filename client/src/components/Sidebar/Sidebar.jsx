@@ -1,17 +1,25 @@
 
 import "./Sidebar.css";
+
 import { NavLink } from "react-router-dom";
 import { FaUsersCog } from "react-icons/fa";
+
 import { useAuth } from "../../context/AuthContext";
 import { FEATURES } from "../../config/features";
 
 // COMPANY LOGO
+
 import logo from "../../assets/logo-icon.png";
 
 function Sidebar() {
+
   const { currentUser } = useAuth();
 
   if (!currentUser) return null;
+
+  // ==========================================
+  // USER PERMISSIONS
+  // ==========================================
 
   const permissions =
     currentUser.role === "Super Admin"
@@ -30,103 +38,180 @@ function Sidebar() {
         };
 
   return (
+
     <aside className="sidebar">
 
-      {/* =========================
-          COMPANY LOGO
-      ========================= */}
+      {/* ==================================
+          COMPANY BRANDING
+      ================================== */}
 
       <div className="sidebar-logo">
 
         <img
           src={logo}
-          alt="Company Logo"
+          alt="OM SAI MOULDS & PLASTICS PVT. LTD."
         />
 
-        <h2>Company</h2>
+        <h2>OM SAI</h2>
 
-        <p>Company Management</p>
+        <h3>MOULDS &amp; PLASTICS</h3>
+
+        <h4>PVT. LTD.</h4>
+
+        <p>Company Management System</p>
 
       </div>
 
       <div className="sidebar-divider" />
 
-      {/* =========================
+      {/* ==================================
           NAVIGATION
-      ========================= */}
+      ================================== */}
 
       <nav>
 
         {/* DASHBOARD */}
 
         {permissions.dashboard && (
-          <NavLink to="/dashboard" className="menu">
-            <span className="menu-icon">🏠</span>
+
+          <NavLink
+            to="/dashboard"
+            className="menu"
+          >
+
+            <span className="menu-icon">
+              🏠
+            </span>
+
             <span>Dashboard</span>
+
           </NavLink>
+
         )}
 
         {/* PROJECTS */}
 
         {permissions.projects && (
-          <NavLink to="/projects" className="menu">
-            <span className="menu-icon">📁</span>
+
+          <NavLink
+            to="/projects"
+            className="menu"
+          >
+
+            <span className="menu-icon">
+              📁
+            </span>
+
             <span>Projects</span>
+
           </NavLink>
+
         )}
 
         {/* TASKS */}
 
         {permissions.tasks && (
-          <NavLink to="/tasks" className="menu">
-            <span className="menu-icon">✅</span>
+
+          <NavLink
+            to="/tasks"
+            className="menu"
+          >
+
+            <span className="menu-icon">
+              ✅
+            </span>
+
             <span>Tasks</span>
+
           </NavLink>
+
         )}
 
         {/* REPORTS */}
 
         {permissions.reports && (
-          <NavLink to="/reports" className="menu">
-            <span className="menu-icon">📊</span>
+
+          <NavLink
+            to="/reports"
+            className="menu"
+          >
+
+            <span className="menu-icon">
+              📊
+            </span>
+
             <span>Reports</span>
+
           </NavLink>
+
         )}
 
-        {/* CAD ANALYSIS - FEATURE FLAG */}
+        {/* ==================================
+            CAD ANALYSIS - FEATURE FLAG
+        ================================== */}
 
         {FEATURES.CAD_ANALYSIS &&
           permissions.cadAnalysis && (
-            <NavLink to="/cad-analysis" className="menu">
-              <span className="menu-icon">📐</span>
+
+            <NavLink
+              to="/cad-analysis"
+              className="menu"
+            >
+
+              <span className="menu-icon">
+                📐
+              </span>
+
               <span>CAD Analysis</span>
+
             </NavLink>
+
           )}
 
         {/* ADMINS */}
 
         {permissions.admins && (
-          <NavLink to="/admins" className="menu">
+
+          <NavLink
+            to="/admins"
+            className="menu"
+          >
+
             <span className="menu-icon">
               <FaUsersCog />
             </span>
+
             <span>Admins</span>
+
           </NavLink>
+
         )}
 
         {/* SETTINGS */}
 
         {permissions.settings && (
-          <NavLink to="/settings" className="menu">
-            <span className="menu-icon">⚙️</span>
+
+          <NavLink
+            to="/settings"
+            className="menu"
+          >
+
+            <span className="menu-icon">
+              ⚙️
+            </span>
+
             <span>Settings</span>
+
           </NavLink>
+
         )}
 
       </nav>
 
     </aside>
+
   );
+
 }
 
 export default Sidebar;

@@ -18,4 +18,13 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    files: ['src/context/*.jsx'],
+    rules: {
+      'react-refresh/only-export-components': ['error', {
+        allowConstantExport: true,
+        allowExportNames: ['useAdmin', 'useAuth', 'useNotification', 'useProject', 'useProjectWork', 'useSubWork', 'useTask', 'useTemplate', 'useTemplatePoint', 'useTemplateSection', 'useTheme', 'DEFAULT_WORK_STRUCTURE'],
+      }],
+    },
+  },
 ])

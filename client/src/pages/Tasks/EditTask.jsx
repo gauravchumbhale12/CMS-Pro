@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import "./AddTask.css";
 import { useNotification } from "../../context/NotificationContext";
 
@@ -15,11 +15,13 @@ function EditTask({
     removeNotification,
   } = useNotification();
 
-  useEffect(() => {
+  const [previousSource, setPreviousSource] = useState(task);
+  if (previousSource !== task) {
+    setPreviousSource(task);
     if (task) {
       setEditTask(task);
     }
-  }, [task]);
+  }
 
   if (!task) return null;
 

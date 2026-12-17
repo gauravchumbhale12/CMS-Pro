@@ -109,249 +109,6 @@ const DEFAULT_PROJECT_WORKS = {
    PROVIDER
 ===================================================== */
 
-export function ProjectWorkProvider({ children }) {
-
-  const [works, setWorks] = useState([]);
-
-
-  /* ===================================================
-     FIREBASE REALTIME LISTENER
-  =================================================== */
-
-  useEffect(() => {
-
-    const q = query(
-      collection(db, "projectWorks"),
-      orderBy("createdAt", "asc")
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-
-        const data = snapshot.docs.map((item) => ({
-          id: item.id,
-          ...item.data(),
-        }));
-
-        setWorks(data);
-
-      },
-      (error) => {
-
-        console.error(
-          "Project Works Listener Error:",
-          error
-        );
-
-      }
-    );
-
-    return () => unsubscribe();
-
-  }, []);
-
-
-  /* ===================================================
-     ADD WORK
-     
-     IMPORTANT:
-     This is for MANUAL/CUSTOM works.
-     User can still add custom work normally.
-  =================================================== */
-
-  const addWork = async (work) => {
-
-    if (!work) {
-      return;
-    }
-
-    await addDoc(
-      collection(db, "projectWorks"),
-      {
-
-        projectId: work.projectId,
-
-        section: work.section,
-
-        title: work.title,
-
-        status: "Pending",
-
-        remark: "",
-
-        checked: false,
-
-        isCustom:
-          work.isCustom || false,
-
-        createdAt: Date.now(),
-
-      }
-    );
-
-  };
-
-
-  /* ===================================================
-     UPDATE WORK
-  =================================================== */
-
-  const updateWork = async (
-    id,
-    data
-  ) => {
-
-    if (!id) {
-      return;
-    }
-
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      ),
-      data
-    );
-
-  };
-
-
-  /* ===================================================
-     UPDATE STATUS
-  =================================================== */
-
-  const updateStatus = async (
-    id,
-    status
-  ) => {
-
-    if (!id) {
-      return;
-    }
-
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      ),
-      {
-        status,
-      }
-    );
-
-  };
-
-
-  /* ===================================================
-     UPDATE REMARK
-  =================================================== */
-
-  const updateRemark = async (
-    id,
-    remark
-  ) => {
-
-    if (!id) {
-      return;
-    }
-
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      ),
-      {
-        remark,
-      }
-    );
-
-  };
-
-
-  /* ===================================================
-     CHECKBOX / COMPLETE
-  =================================================== */
-
-  const toggleWork = async (
-    work
-  ) => {
-
-    if (!work?.id) {
-      return;
-    }
-
-    const nextChecked =
-      !work.checked;
-
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        work.id
-      ),
-      {
-
-        checked:
-          nextChecked,
-
-        status:
-          nextChecked
-            ? "Completed"
-            : "Pending",
-
-      }
-    );
-
-  };
-
-
-  /* ===================================================
-     DELETE WORK
-  =================================================== */
-
-  const deleteWork = async (
-    id
-  ) => {
-
-    if (!id) {
-      return;
-    }
-
-    const confirmed =
-      window.confirm(
-        "Delete Work?"
-      );
-
-    if (!confirmed) {
-      return;
-    }
-
-    await deleteDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      )
-    );
-
-  };
-
-
-  /* ===================================================
-     CREATE SAFE FIREBASE DOCUMENT ID
-     
-     IMPORTANT:
-     Same project + same section + same title
-     will ALWAYS generate the same document ID.
-
-     Therefore refresh / repeated function calls
-     cannot create duplicate default works.
-  =================================================== */
-
   const createDefaultWorkId = (
     projectId,
     section,
@@ -383,13 +140,6 @@ export function ProjectWorkProvider({ children }) {
     );
 
   };
-
-
-  /* ===================================================
-     ENSURE DEFAULT WORKS
-
-     THIS IS THE MAIN FIX
-  =================================================== */
 
   const ensureDefaultWorks = async (
     projectId
@@ -671,6 +421,260 @@ export function ProjectWorkProvider({ children }) {
     }
 
   };
+
+export function ProjectWorkProvider({ children }) {
+
+  const [works, setWorks] = useState([]);
+
+
+  /* ===================================================
+     FIREBASE REALTIME LISTENER
+  =================================================== */
+
+  useEffect(() => {
+
+    const q = query(
+      collection(db, "projectWorks"),
+      orderBy("createdAt", "asc")
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+
+        const data = snapshot.docs.map((item) => ({
+          id: item.id,
+          ...item.data(),
+        }));
+
+        setWorks(data);
+
+      },
+      (error) => {
+
+        console.error(
+          "Project Works Listener Error:",
+          error
+        );
+
+      }
+    );
+
+    return () => unsubscribe();
+
+  }, []);
+
+
+  /* ===================================================
+     ADD WORK
+     
+     IMPORTANT:
+     This is for MANUAL/CUSTOM works.
+     User can still add custom work normally.
+  =================================================== */
+
+  const addWork = async (work) => {
+
+    if (!work) {
+      return;
+    }
+
+    await addDoc(
+      collection(db, "projectWorks"),
+      {
+
+        projectId: work.projectId,
+
+        section: work.section,
+
+        title: work.title,
+
+        status: "Pending",
+
+        remark: "",
+
+        checked: false,
+
+        isCustom:
+          work.isCustom || false,
+
+        createdAt: Date.now(),
+
+      }
+    );
+
+  };
+
+
+  /* ===================================================
+     UPDATE WORK
+  =================================================== */
+
+  const updateWork = async (
+    id,
+    data
+  ) => {
+
+    if (!id) {
+      return;
+    }
+
+    await updateDoc(
+      doc(
+        db,
+        "projectWorks",
+        id
+      ),
+      data
+    );
+
+  };
+
+
+  /* ===================================================
+     UPDATE STATUS
+  =================================================== */
+
+  const updateStatus = async (
+    id,
+    status
+  ) => {
+
+    if (!id) {
+      return;
+    }
+
+    await updateDoc(
+      doc(
+        db,
+        "projectWorks",
+        id
+      ),
+      {
+        status,
+      }
+    );
+
+  };
+
+
+  /* ===================================================
+     UPDATE REMARK
+  =================================================== */
+
+  const updateRemark = async (
+    id,
+    remark
+  ) => {
+
+    if (!id) {
+      return;
+    }
+
+    await updateDoc(
+      doc(
+        db,
+        "projectWorks",
+        id
+      ),
+      {
+        remark,
+      }
+    );
+
+  };
+
+
+  /* ===================================================
+     CHECKBOX / COMPLETE
+  =================================================== */
+
+  const toggleWork = async (
+    work
+  ) => {
+
+    if (!work?.id) {
+      return;
+    }
+
+    const nextChecked =
+      !work.checked;
+
+    await updateDoc(
+      doc(
+        db,
+        "projectWorks",
+        work.id
+      ),
+      {
+
+        checked:
+          nextChecked,
+
+        status:
+          nextChecked
+            ? "Completed"
+            : "Pending",
+
+      }
+    );
+
+  };
+
+
+  /* ===================================================
+     DELETE WORK
+  =================================================== */
+
+  const deleteWork = async (
+    id
+  ) => {
+
+    if (!id) {
+      return;
+    }
+
+    const confirmed =
+      window.confirm(
+        "Delete Work?"
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    await deleteDoc(
+      doc(
+        db,
+        "projectWorks",
+        id
+      )
+    );
+
+  };
+
+
+  /* ===================================================
+     CREATE SAFE FIREBASE DOCUMENT ID
+     
+     IMPORTANT:
+     Same project + same section + same title
+     will ALWAYS generate the same document ID.
+
+     Therefore refresh / repeated function calls
+     cannot create duplicate default works.
+  =================================================== */
+
+
+
+
+  /* ===================================================
+     ENSURE DEFAULT WORKS
+
+     THIS IS THE MAIN FIX
+  =================================================== */
+
+
 
 
   /* ===================================================

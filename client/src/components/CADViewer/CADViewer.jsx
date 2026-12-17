@@ -239,7 +239,6 @@ function STLModel({
 
   useEffect(() => {
     if (!url) {
-      setGeometry(null);
       return;
     }
 
@@ -464,79 +463,6 @@ function ActualPartingLine({
    Keeps model visible after STL loads.
 ========================================================= */
 
-function CameraController({
-  controlsRef,
-  geometry,
-  modelCenter
-}) {
-
-  useEffect(() => {
-
-    if (!geometry) return;
-
-    const box =
-      new THREE.Box3().setFromObject(
-        geometry
-      );
-
-    if (box.isEmpty()) return;
-
-    const size =
-      new THREE.Vector3();
-
-    const center =
-      new THREE.Vector3();
-
-    box.getSize(size);
-    box.getCenter(center);
-
-    const maxSize =
-      Math.max(
-        size.x,
-        size.y,
-        size.z
-      );
-
-    if (!Number.isFinite(maxSize) || maxSize <= 0) {
-      return;
-    }
-
-    const camera =
-      controlsRef.current?.object;
-
-    if (!camera) return;
-
-    const distance =
-      maxSize * 2.4;
-
-    camera.position.set(
-      center.x + distance,
-      center.y + distance * 0.75,
-      center.z + distance
-    );
-
-    camera.lookAt(
-      center.x,
-      center.y,
-      center.z
-    );
-
-    if (controlsRef.current) {
-      controlsRef.current.target.copy(
-        center
-      );
-
-      controlsRef.current.update();
-    }
-
-  }, [
-    geometry,
-    controlsRef,
-    modelCenter
-  ]);
-
-  return null;
-}
 
 
 /* =========================================================
@@ -573,14 +499,6 @@ function CADViewer({
       : 0;
 
 
-  const actualContourCount =
-    Array.isArray(
-      data?.parting_contours
-    )
-      ? data.parting_contours.length
-      : Array.isArray(data?.contours)
-        ? data.contours.length
-        : 0;
 
 
   const actualPartingLines =
@@ -760,6 +678,7 @@ function CADViewer({
           >
 
             <STLModel
+              key={stlUrl}
               url={stlUrl}
               modelCenter={modelCenter}
             />

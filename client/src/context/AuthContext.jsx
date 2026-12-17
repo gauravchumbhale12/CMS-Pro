@@ -31,17 +31,12 @@ export function AuthProvider({ children }) {
   }, [currentUser]);
 
   // Realtime Sync with Firestore
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const latestUser = admins.find(
-      (admin) => admin.id === currentUser.id
-    );
-
-    if (latestUser) {
-      setCurrentUser(latestUser);
-    }
-  }, [admins, currentUser]);
+  const latestUser = currentUser && admins.find(
+    (admin) => admin.id === currentUser.id
+  );
+  if (latestUser && latestUser !== currentUser) {
+    setCurrentUser(latestUser);
+  }
 
   // Login
   const login = (user) => {

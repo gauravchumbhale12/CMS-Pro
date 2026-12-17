@@ -1,3 +1,6 @@
+
+import { lazy, Suspense } from "react";
+
 import {
   BrowserRouter,
   Routes,
@@ -5,26 +8,49 @@ import {
   Navigate,
 } from "react-router-dom";
 
-// ==========================================
-// PAGES
-// ==========================================
-
 import Login from "./pages/Login/Login";
-import Dashboard from "./pages/Dashboard/Dashboard";
-import Projects from "./pages/Projects/Projects";
-import ProjectSheet from "./pages/ProjectSheet/ProjectSheet";
-import Tasks from "./pages/Tasks/Tasks";
-import Reports from "./pages/Reports/Reports";
-import CADAnalysis from "./pages/CADAnalysis/CADAnalysis";
-import Admins from "./pages/Admins/Admins";
-import Settings from "./pages/Settings/Settings";
-
-// ==========================================
-// AUTH
-// ==========================================
-
 import { useAuth } from "./context/AuthContext";
 
+// ==========================================
+// LAZY LOADING
+// ==========================================
+
+const Dashboard = lazy(
+  () => import("./pages/Dashboard/Dashboard")
+);
+
+const Projects = lazy(
+  () => import("./pages/Projects/Projects")
+);
+
+const ProjectSheet = lazy(
+  () => import("./pages/ProjectSheet/ProjectSheet")
+);
+
+const Tasks = lazy(
+  () => import("./pages/Tasks/Tasks")
+);
+
+const Reports = lazy(
+  () => import("./pages/Reports/Reports")
+);
+
+const Admins = lazy(
+  () => import("./pages/Admins/Admins")
+);
+
+const Settings = lazy(
+  () => import("./pages/Settings/Settings")
+);
+
+// ==========================================
+// OPTIONAL CAD MODULE
+// ==========================================
+
+const CADAnalysis =
+  import.meta.env.VITE_CAD_ANALYSIS === "true"
+    ? lazy(() => import("./pages/CADAnalysis/CADAnalysis"))
+    : null;
 
 // ==========================================
 // PROTECTED ROUTE
@@ -34,244 +60,157 @@ function ProtectedRoute({
   children,
   superAdminOnly = false,
 }) {
-
   const { currentUser } = useAuth();
 
-
-  // ----------------------------------------
-  // USER NOT LOGGED IN
-  // ----------------------------------------
-
   if (!currentUser) {
-
-    return (
-      <Navigate
-        to="/"
-        replace
-      />
-    );
-
+    return <Navigate to="/" replace />;
   }
-
-
-  // ----------------------------------------
-  // SUPER ADMIN ONLY
-  // ----------------------------------------
 
   if (
     superAdminOnly &&
     currentUser.role !== "Super Admin"
   ) {
-
-    return (
-      <Navigate
-        to="/dashboard"
-        replace
-      />
-    );
-
+    return <Navigate to="/dashboard" replace />;
   }
-
 
   return children;
 }
-
 
 // ==========================================
 // APP
 // ==========================================
 
 function App() {
-
   return (
-
     <BrowserRouter>
 
-      <Routes>
+      <Suspense
+        fallback={
+          <div role="status" style={{ padding: 24 }}>
+            Loading...
+          </div>
+        }
+      >
 
+        <Routes>
 
-        {/* ==================================
-            LOGIN
-        ================================== */}
+          {/* LOGIN */}
 
-        <Route
-          path="/"
-          element={
-            <Login />
-          }
-        />
+          <Route
+            path="/"
+            element={<Login />}
+          />
 
+          {/* DASHBOARD */}
 
-        {/* ==================================
-            DASHBOARD
-        ================================== */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/dashboard"
-          element={
+          {/* PROJECTS */}
 
-            <ProtectedRoute>
+          <Route
+            path="/projects"
+            element={
+              <ProtectedRoute>
+                <Projects />
+              </ProtectedRoute>
+            }
+          />
 
-              <Dashboard />
+          {/* PROJECT SHEET */}
 
-            </ProtectedRoute>
+          <Route
+            path="/project-sheet/:id"
+            element={
+              <ProtectedRoute>
+                <ProjectSheet />
+              </ProtectedRoute>
+            }
+          />
 
-          }
-        />
+          {/* TASKS */}
 
+          <Route
+            path="/tasks"
+            element={
+              <ProtectedRoute>
+                <Tasks />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* ==================================
-            PROJECTS
-        ================================== */}
+          {/* REPORTS */}
 
-        <Route
-          path="/projects"
-          element={
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <Reports />
+              </ProtectedRoute>
+            }
+          />
 
-            <ProtectedRoute>
+          {/* CAD ANALYSIS - OPTIONAL MODULE */}
 
-              <Projects />
+          <Route
+            path="/cad-analysis"
+            element={
+              <ProtectedRoute>
+                {CADAnalysis ? (
+                  <CADAnalysis />
+                ) : (
+                  <Navigate
+                    to="/dashboard"
+                    replace
+                  />
+                )}
+              </ProtectedRoute>
+            }
+          />
 
-            </ProtectedRoute>
+          {/* ADMINS */}
 
-          }
-        />
+          <Route
+            path="/admins"
+            element={
+              <ProtectedRoute superAdminOnly={true}>
+                <Admins />
+              </ProtectedRoute>
+            }
+          />
 
+          {/* SETTINGS */}
 
-        {/* ==================================
-            PROJECT SHEET
-        ================================== */}
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute superAdminOnly={true}>
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/project-sheet/:id"
-          element={
+          {/* INVALID ROUTE */}
 
-            <ProtectedRoute>
+          <Route
+            path="*"
+            element={
+              <Navigate to="/" replace />
+            }
+          />
 
-              <ProjectSheet />
+        </Routes>
 
-            </ProtectedRoute>
-
-          }
-        />
-
-
-        {/* ==================================
-            TASKS
-        ================================== */}
-
-        <Route
-          path="/tasks"
-          element={
-
-            <ProtectedRoute>
-
-              <Tasks />
-
-            </ProtectedRoute>
-
-          }
-        />
-
-
-        {/* ==================================
-            REPORTS
-        ================================== */}
-
-        <Route
-          path="/reports"
-          element={
-
-            <ProtectedRoute>
-
-              <Reports />
-
-            </ProtectedRoute>
-
-          }
-        />
-
-
-        {/* ==================================
-            CAD ANALYSIS
-        ================================== */}
-
-        <Route
-          path="/cad-analysis"
-          element={
-
-            <ProtectedRoute>
-
-              <CADAnalysis />
-
-            </ProtectedRoute>
-
-          }
-        />
-
-
-        {/* ==================================
-            ADMINS
-            SUPER ADMIN ONLY
-        ================================== */}
-
-        <Route
-          path="/admins"
-          element={
-
-            <ProtectedRoute
-              superAdminOnly={true}
-            >
-
-              <Admins />
-
-            </ProtectedRoute>
-
-          }
-        />
-
-
-        {/* ==================================
-            SETTINGS
-            SUPER ADMIN ONLY
-        ================================== */}
-
-        <Route
-          path="/settings"
-          element={
-
-            <ProtectedRoute
-              superAdminOnly={true}
-            >
-
-              <Settings />
-
-            </ProtectedRoute>
-
-          }
-        />
-
-
-        {/* ==================================
-            INVALID ROUTE
-        ================================== */}
-
-        <Route
-          path="*"
-          element={
-            <Navigate
-              to="/"
-              replace
-            />
-          }
-        />
-
-      </Routes>
+      </Suspense>
 
     </BrowserRouter>
-
   );
 }
-
 
 export default App;

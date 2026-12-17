@@ -1,3 +1,4 @@
+
 import "./Login.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -9,6 +10,7 @@ import {
   FaEyeSlash,
 } from "react-icons/fa";
 
+// COMPANY LOGO
 import logo from "../../assets/logo-icon.png";
 
 import { useAdmin } from "../../context/AdminContext";
@@ -17,24 +19,21 @@ import { useAuth } from "../../context/AuthContext";
 import JayShriRam from "../../components/JayShriRam/JayShriRam";
 
 function Login() {
-const navigate = useNavigate();
+  const navigate = useNavigate();
 
-const { admins } = useAdmin();
-const { login } = useAuth();
+  const { admins } = useAdmin();
+  const { login } = useAuth();
 
-const [email, setEmail] = useState("");
-const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-const [showWelcome, setShowWelcome] =
-useState(false);
-
-const [showPassword,setShowPassword]=
-useState(false);
-
-const [rememberMe,setRememberMe]=
-useState(false);
+  // ==========================================
+  // LOGIN FUNCTION
+  // ==========================================
 
   const handleLogin = () => {
     if (loading) return;
@@ -46,7 +45,8 @@ useState(false);
 
     const user = admins.find(
       (admin) =>
-        admin.email.toLowerCase() === email.trim().toLowerCase() &&
+        admin.email.toLowerCase() ===
+          email.trim().toLowerCase() &&
         admin.password === password.trim()
     );
 
@@ -71,165 +71,143 @@ useState(false);
     }, 0);
   };
 
-if(showWelcome){
+  // ==========================================
+  // WELCOME SCREEN
+  // ==========================================
 
-return <JayShriRam/>;
+  if (showWelcome) {
+    return <JayShriRam />;
+  }
 
-}
+  // ==========================================
+  // LOGIN PAGE
+  // ==========================================
 
   return (
-  <div className="login-page">
+    <div className="login-page">
 
-    <div className="login-overlay">
+      <div className="login-overlay">
 
-      <div className="login-card">
+        <div className="login-card">
 
-        {/* Logo */}
+          {/* =========================
+              COMPANY LOGO
+          ========================= */}
 
-{/*         <div className="login-logo">
+          <div className="login-logo">
 
-          <img
-            src={logo}
-            alt="OM-SAI"
-          />
+            <img
+              src={logo}
+              alt="OM-SAI"
+            />
 
-          <h2>OM-SAI</h2>
+            <h2>OM-SAI</h2>
 
-          <p>Moulds & Plastics</p>
+            <p>Moulds & Plastics</p>
 
-        </div>  */}
+          </div>
 
-        {/* Heading */}
+          {/* SUBTITLE */}
 
-{/*         <h1 className="login-title">
-          Welcome Back
-        </h1>
- */}
-        <p className="login-subtitle">
-          Company Management System
-        </p>
+          <p className="login-subtitle">
+            Company Management System
+          </p>
 
-        {/* Email */}
+          {/* EMAIL */}
 
-        <div className="input-group">
+          <div className="input-group">
 
-          <FaEnvelope className="input-icon" />
+            <FaEnvelope className="input-icon" />
 
-          <input
-            type="email"
-            placeholder="Email Address"
-            autoComplete="off"
-            value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
-          />
-
-        </div>
-
-        {/* Password */}
-
-        <div className="input-group">
-
-          <FaLock className="input-icon" />
-
-          <input
-            type={
-              showPassword
-                ? "text"
-                : "password"
-            }
-            placeholder="Password"
-            autoComplete="off"
-            value={password}
-            onChange={(e) =>
-              setPassword(e.target.value)
-            }
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                handleLogin();
+            <input
+              type="email"
+              placeholder="Email Address"
+              autoComplete="off"
+              value={email}
+              onChange={(e) =>
+                setEmail(e.target.value)
               }
-            }}
-          />
+            />
 
-          <span
-            className="eye-icon"
-            onClick={() =>
-              setShowPassword(
-                !showPassword
-              )
-            }
+          </div>
+
+          {/* PASSWORD */}
+
+          <div className="input-group">
+
+            <FaLock className="input-icon" />
+
+            <input
+              type={
+                showPassword
+                  ? "text"
+                  : "password"
+              }
+              placeholder="Password"
+              autoComplete="off"
+              value={password}
+              onChange={(e) =>
+                setPassword(e.target.value)
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleLogin();
+                }
+              }}
+            />
+
+            <span
+              className="eye-icon"
+              onClick={() =>
+                setShowPassword(!showPassword)
+              }
+            >
+              {showPassword ? (
+                <FaEyeSlash />
+              ) : (
+                <FaEye />
+              )}
+            </span>
+
+          </div>
+
+          {/* LOGIN OPTIONS */}
+
+          <div className="login-options">
+
+            <label></label>
+
+            <span className="secure">
+              Secure Login
+            </span>
+
+          </div>
+
+          {/* LOGIN BUTTON */}
+
+          <button
+            className="login-btn"
+            onClick={handleLogin}
+            disabled={loading}
           >
+            {loading
+              ? "Signing In..."
+              : "Login"}
+          </button>
 
-            {showPassword ? (
-              <FaEyeSlash />
-            ) : (
-              <FaEye />
-            )}
+          {/* FOOTER */}
 
-          </span>
-
-        </div>
-
-        {/* Remember */}
-
-        <div className="login-options">
-
-          <label>
-
-{/*             <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={() =>
-                setRememberMe(
-                  !rememberMe
-                )
-              }
-            /> */}
-
-            
-
-          </label>
-
-          <span className="secure">
-
-            Secure Login
-
-          </span>
-
-        </div>
-
-        {/* Button */}
-
-        <button
-          className="login-btn"
-          onClick={handleLogin}
-          disabled={loading}
-        >
-
-          {loading
-            ? "Signing In..."
-            : "Login"}
-
-        </button>
-
-        <div className="login-footer">
-
-          © 2026
-
-          <br />
-
-         {/*  OM-SAI Moulds & Plastics */}
+          <div className="login-footer">
+            © 2026
+            <br />
+          </div>
 
         </div>
 
       </div>
 
     </div>
-
-  </div>
-);
-
+  );
 }
 
 export default Login;

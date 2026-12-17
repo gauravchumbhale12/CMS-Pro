@@ -1,6 +1,6 @@
 import "./EditProject.css";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useProject } from "../../context/ProjectContext";
 
@@ -23,8 +23,10 @@ function EditProject({ project, onClose }) {
   // LOAD PROJECT
   // =====================================================
 
-  useEffect(() => {
-    if (!project) return;
+  const [previousSource, setPreviousSource] = useState(null);
+  if (previousSource !== project) {
+    setPreviousSource(project);
+    if (project) {
 
     setForm({
       id: project.id || "",
@@ -35,7 +37,8 @@ function EditProject({ project, onClose }) {
       start: project.start || "",
       end: project.end || "",
     });
-  }, [project]);
+    }
+  }
 
   if (!project) {
     return null;

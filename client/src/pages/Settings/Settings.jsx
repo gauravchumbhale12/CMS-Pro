@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import Navbar from "../../components/Navbar/Navbar";
 import "./Settings.css";
@@ -69,9 +69,10 @@ function Settings() {
   // Load User
   // -----------------------------
 
-  useEffect(() => {
-
-    if (!currentUser) return;
+  const [previousSource, setPreviousSource] = useState(null);
+  if (previousSource !== currentUser) {
+    setPreviousSource(currentUser);
+    if (currentUser) {
 
     setName(currentUser.name || "");
 
@@ -84,8 +85,8 @@ function Settings() {
     setCompany(
       currentUser.company || ""
     );
-
-  }, [currentUser]);
+    }
+  }
 
   // -----------------------------
   // Save Profile

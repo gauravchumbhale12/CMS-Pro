@@ -27,7 +27,7 @@ function ProjectCalendar() {
 
           if (!project) return null;
 
-          let dotClass = "";
+          let dotClass;
 
           if (
             new Date(project.end) < new Date() &&

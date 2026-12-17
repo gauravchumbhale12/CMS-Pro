@@ -42,7 +42,7 @@ function SectionCard({
   // Automatic Section Status
   // ===========================
 
-  let sectionStatus = "Pending";
+  let sectionStatus;
 
   if (totalWorks === 0) {
 

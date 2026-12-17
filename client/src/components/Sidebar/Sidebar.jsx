@@ -1,11 +1,14 @@
+
 import "./Sidebar.css";
 import { NavLink } from "react-router-dom";
 import { FaUsersCog } from "react-icons/fa";
 import { useAuth } from "../../context/AuthContext";
+import { FEATURES } from "../../config/features";
+
+// COMPANY LOGO
 import logo from "../../assets/logo-icon.png";
 
 function Sidebar() {
-
   const { currentUser } = useAuth();
 
   if (!currentUser) return null;
@@ -33,7 +36,6 @@ function Sidebar() {
           COMPANY LOGO
       ========================= */}
 
-      {/*
       <div className="sidebar-logo">
 
         <img
@@ -46,8 +48,8 @@ function Sidebar() {
         <p>Company Management</p>
 
       </div>
-      */}
 
+      <div className="sidebar-divider" />
 
       {/* =========================
           NAVIGATION
@@ -58,127 +60,66 @@ function Sidebar() {
         {/* DASHBOARD */}
 
         {permissions.dashboard && (
-          <NavLink
-            to="/dashboard"
-            className="menu"
-          >
-            <span className="menu-icon">
-              🏠
-            </span>
-
-            <span>
-              Dashboard
-            </span>
+          <NavLink to="/dashboard" className="menu">
+            <span className="menu-icon">🏠</span>
+            <span>Dashboard</span>
           </NavLink>
         )}
-
 
         {/* PROJECTS */}
 
         {permissions.projects && (
-          <NavLink
-            to="/projects"
-            className="menu"
-          >
-            <span className="menu-icon">
-              📁
-            </span>
-
-            <span>
-              Projects
-            </span>
+          <NavLink to="/projects" className="menu">
+            <span className="menu-icon">📁</span>
+            <span>Projects</span>
           </NavLink>
         )}
-
 
         {/* TASKS */}
 
         {permissions.tasks && (
-          <NavLink
-            to="/tasks"
-            className="menu"
-          >
-            <span className="menu-icon">
-              ✅
-            </span>
-
-            <span>
-              Tasks
-            </span>
+          <NavLink to="/tasks" className="menu">
+            <span className="menu-icon">✅</span>
+            <span>Tasks</span>
           </NavLink>
         )}
-
 
         {/* REPORTS */}
 
         {permissions.reports && (
-          <NavLink
-            to="/reports"
-            className="menu"
-          >
-            <span className="menu-icon">
-              📊
-            </span>
-
-            <span>
-              Reports
-            </span>
+          <NavLink to="/reports" className="menu">
+            <span className="menu-icon">📊</span>
+            <span>Reports</span>
           </NavLink>
         )}
 
+        {/* CAD ANALYSIS - FEATURE FLAG */}
 
-        {/* =========================
-            CAD ANALYSIS
-        ========================= */}
-
-        {permissions.cadAnalysis && (
-          <NavLink
-            to="/cad-analysis"
-            className="menu"
-          >
-            <span className="menu-icon">
-              📐
-            </span>
-
-            <span>
-              CAD Analysis
-            </span>
-          </NavLink>
-        )}
-
+        {FEATURES.CAD_ANALYSIS &&
+          permissions.cadAnalysis && (
+            <NavLink to="/cad-analysis" className="menu">
+              <span className="menu-icon">📐</span>
+              <span>CAD Analysis</span>
+            </NavLink>
+          )}
 
         {/* ADMINS */}
 
         {permissions.admins && (
-          <NavLink
-            to="/admins"
-            className="menu"
-          >
+          <NavLink to="/admins" className="menu">
             <span className="menu-icon">
               <FaUsersCog />
             </span>
-
-            <span>
-              Admins
-            </span>
+            <span>Admins</span>
           </NavLink>
         )}
-
 
         {/* SETTINGS */}
 
         {permissions.settings && (
-          <NavLink
-            to="/settings"
-            className="menu"
-          >
-            <span className="menu-icon">
-              ⚙️
-            </span>
-
-            <span>
-              Settings
-            </span>
+          <NavLink to="/settings" className="menu">
+            <span className="menu-icon">⚙️</span>
+            <span>Settings</span>
           </NavLink>
         )}
 

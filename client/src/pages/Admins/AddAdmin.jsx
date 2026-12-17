@@ -7,14 +7,14 @@ function AddAdmin({ onAdd }) {
 
   const [open, setOpen] = useState(false);
 
-  const [admin, setAdmin] = useState({
+  const [admin, setAdmin] = useState(() => ({
     id: Date.now(),
     name: "",
     email: "",
     password: "",
     role: "Admin",
     status: "Active",
-  });
+  }));
 
   const handleChange = (e) => {
     setAdmin({

@@ -55,7 +55,7 @@ function ProjectSheet() {
         error
       );
     });
-  }, [project?.id]);
+  }, [project?.id, ensureDefaultWorks]);
 
   // =====================================================
   // PROJECT WORKS

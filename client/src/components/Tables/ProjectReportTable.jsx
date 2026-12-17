@@ -3,10 +3,6 @@ import { useState } from "react";
 import AddProject from "../../pages/Projects/AddProject";
 import EditProject from "../../pages/Projects/EditProject";
 import { useProject } from "../../context/ProjectContext";
-import * as XLSX from "xlsx";
-import { saveAs } from "file-saver";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { useNavigate } from "react-router-dom";
 
 function ProjectReportTable() {
@@ -46,74 +42,6 @@ function ProjectReportTable() {
 
     return matchSearch && matchFilter;
   });
-
-  // Export Excel
-  const exportExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(projects);
-
-    const workbook = XLSX.utils.book_new();
-
-    XLSX.utils.book_append_sheet(
-      workbook,
-      worksheet,
-      "Projects"
-    );
-
-    const excelBuffer = XLSX.write(workbook, {
-      bookType: "xlsx",
-      type: "array",
-    });
-
-    const data = new Blob([excelBuffer], {
-      type:
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8",
-    });
-
-    saveAs(data, "Project_Report.xlsx");
-  };
-
-  // Export PDF
-  const exportPDF = () => {
-    const doc = new jsPDF();
-    const navigate = useNavigate();
-
-    doc.setFontSize(18);
-    doc.text("Project Report", 14, 20);
-
-    autoTable(doc, {
-      startY: 30,
-      head: [
-        [
-          "work Order No",
-          "Project",
-          "Customer",
-          "Status",
-          "Start",
-          "End",
-        ],
-      ],
-      body: projects.map((project) => [
-        project.projectId,
-        project.name,
-        project.client,
-        project.status,
-        project.start,
-        project.end,
-      ]),
-    });
-
-    doc.save("Project_Report.pdf");
-  };
-
-  // Print
-  const printReport = () => {
-    window.print();
-  };
-
-  // Google Sheet
-const openProjectSheet = (project) => {
-  navigate(`/project-sheet/${project.id}`);
-  };
 
   return (
     <>

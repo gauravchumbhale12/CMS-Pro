@@ -1,12 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import "./AddAdmin.css";
 
 function EditAdmin({ admin, onUpdate, onClose }) {
   const [data, setData] = useState(admin);
 
-  useEffect(() => {
+  const [previousSource, setPreviousSource] = useState(admin);
+  if (previousSource !== admin) {
+    setPreviousSource(admin);
     setData(admin);
-  }, [admin]);
+  }
 
   if (!admin) return null;
 

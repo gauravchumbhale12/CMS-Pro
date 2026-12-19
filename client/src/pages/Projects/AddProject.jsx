@@ -1,161 +1,156 @@
-import { useState } from "react";
+import {can} from "../../rights";
+import {useAuth} from "../../context/AuthContext";
+import { useAdmin } from "../../context/AdminContext";
+import { eligible, ownerName } from "../../assignment/assignment";
+import { useRef, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import "./AddProject.css";
+import "./NewProjectDialog.css";
 
-function AddProject({ onAdd }) {
-  const [open, setOpen] = useState(false);
+function AddProject({ onAdd, project, onClose }) {
+  const {currentUser}=useAuth();
+  const assign=can(currentUser,"projects","assign");
+  const remove=can(currentUser,"projects","remove");
+  const edit=!!project;
+  const original=project?.assignedTo||"";
+  const selfOnly=!assign && !edit && currentUser.role!=="Super Admin";
+  const { admins } = useAdmin();
+  const choices = admins.filter(eligible).sort((a, b) =>
+    (a.name || a.id).localeCompare(b.name || b.id)
+  );
+  const [owner, setOwner] = useState(original || (selfOnly?currentUser.id:""));
+  const unavailable = owner && !choices.some(admin => admin.id === owner);
+  const dialog = useRef(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const [project, setProject] = useState({
-    id: "",
-    name: "",
-    client: "",
-    status: "Pending",
-    priority: "Medium",
-    progress: 0,
-    start: "",
-    end: "",
-  });
+  useEffect(()=>{
+    if(!edit)return;
+    const node=dialog.current;
+    node.showModal();
+    return ()=>node.close();
+  },[edit]);
+  function close() {
+    if (!saving) { dialog.current.close(); if(edit)onClose(); }
+  }
 
-  const handleChange = (e) => {
-    setProject({
-      ...project,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSave = async () => {
-    if (
-      project.id.trim() === "" ||
-      project.name.trim() === "" ||
-      project.client.trim() === "" ||
-      project.start === "" ||
-      project.end === ""
-    ) {
-      alert("Please fill all fields.");
+  async function submit(event) {
+    event.preventDefault();
+    if (saving) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = data.get("name").trim();
+    const client = data.get("client").trim();
+    if (!name || !client) {
+      setError("Enter a project name and a customer name.");
+      form.elements.namedItem(!name ? "name" : "client").focus();
       return;
     }
-
-    await onAdd({
-      id: project.id,
-      name: project.name,
-      client: project.client,
-      status: project.status,
-      priority: project.priority,
-      progress: Number(project.progress),
-      start: project.start,
-      end: project.end,
-    });
-
-    alert("Project Added Successfully");
-
-    setProject({
-      id: "",
-      name: "",
-      client: "",
-      status: "Pending",
-      priority: "Medium",
-      progress: 0,
-      start: "",
-      end: "",
-    });
-
-    setOpen(false);
-  };
+    if (data.get("end") < data.get("start")) {
+      setError("End date must be on or after the start date.");
+      form.elements.namedItem("end").focus();
+      return;
+    }
+    if (unavailable && owner!==original) {
+      setError("Select an available admin or N/A.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await onAdd({
+        ...(edit?{id:project.id,projectId:data.get("id"),previousOwner:original}:{id:data.get("id")}),
+        name,
+        client,
+        status: data.get("status"),
+        priority: data.get("priority"),
+        ...(!edit?{progress:0}:{}),
+        assignedTo: owner || null,
+        start: data.get("start"),
+        end: data.get("end"),
+      });
+      if (!saved) {
+        setError("Save not confirmed. Check the project list before retrying.");
+        return;
+      }
+      if(edit){onClose();return;}
+      form.reset();
+      setOwner(selfOnly?currentUser.id:"");
+      dialog.current?.close();
+    } catch {
+      setError("Save not confirmed. Check your connection and the project list.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <>
-      <button
-        className="openBtn"
-        onClick={() => setOpen(true)}
-      >
-        ➕ Add Project
-      </button>
-
-      {open && (
-        <div className="popup">
-          <div className="popupBox">
-
-            <h2>📁 Add New Project</h2>
-
-            <input
-              type="number"
-              name="id"
-              placeholder="Project ID"
-              value={project.id}
-              onChange={handleChange}
-            />
-
-            <input
-              type="text"
-              name="name"
-              placeholder="Project Name"
-              value={project.name}
-              onChange={handleChange}
-            />
-
-            <input
-              type="text"
-              name="client"
-              placeholder="Client Name"
-              value={project.client}
-              onChange={handleChange}
-            />
-
-            <select
-              name="status"
-              value={project.status}
-              onChange={handleChange}
-            >
-              <option value="Pending">Pending</option>
-              <option value="Running">Running</option>
-              <option value="Completed">Completed</option>
-            </select>
-
-            <select
-              name="priority"
-              value={project.priority}
-              onChange={handleChange}
-            >
-              <option value="Low">Low Priority</option>
-              <option value="Medium">Medium Priority</option>
-              <option value="High">High Priority</option>
-            </select>
-
-           
-
-            <input
-              type="date"
-              name="start"
-              value={project.start}
-              onChange={handleChange}
-            />
-
-            <input
-              type="date"
-              name="end"
-              value={project.end}
-              onChange={handleChange}
-            />
-
-            <div className="buttons">
-
-              <button
-                className="saveBtn"
-                onClick={handleSave}
-              >
-                💾 Save
-              </button>
-
-              <button
-                className="cancelBtn"
-                onClick={() => setOpen(false)}
-              >
-                ✖ Cancel
-              </button>
-
-            </div>
-
-          </div>
-        </div>
+      {!edit && <button type="button" className="openBtn" onClick={() => {
+        setError("");
+        dialog.current.showModal();
+        dialog.current.querySelector("input").focus();
+      }}>＋ Add Project</button>}
+      {createPortal(
+        <dialog ref={dialog} className="cms-new" aria-labelledby={edit?"cms-edit-title":"cms-new-title"}
+          onCancel={e => { e.preventDefault();close(); }}
+          onClick={e => { if (e.target === e.currentTarget) close(); }}>
+          <form onSubmit={submit} onInput={() => setError("")}>
+            <header>
+              <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+                <rect x=".5" y=".5" width="47" height="47" rx="14" fill="#16366a" stroke="#375d9a"/>
+                <path fill="#619dff" d="M10 16q0-3 3-3h7l4 4h11q3 0 3 3v12q0 3-3 3H13q-3 0-3-3z"/>
+                <path fill="#a1ceff" d="M10 21h28v11q0 3-3 3H13q-3 0-3-3z"/>
+                <path d="M20 28h8m-4-4v8" stroke="#173f85" strokeWidth="2.4" strokeLinecap="round"/>
+              </svg>
+              <div><small>PROJECT MANAGEMENT</small><h2 id={edit?"cms-edit-title":"cms-new-title"}>{" "+(edit?"Edit Project":"Add New Project")}</h2></div>
+              <button type="button" className="cn-close" aria-label="Close" onClick={close} disabled={saving}>×</button>
+            </header>
+            <fieldset disabled={saving}>
+              <label>Work order no.
+                <input defaultValue={project?.projectId??""} name="id" type="text" inputMode="numeric" pattern="[0-9]+" title="Use digits only" placeholder="e.g. 11713" required/>
+              </label>
+              <label>Customer
+                <input defaultValue={project?.client??""} name="client" placeholder="Customer name" required/>
+              </label>
+              <label className="cn-wide">Project name
+                <input defaultValue={project?.name??""} name="name" placeholder="Enter project name" required/>
+              </label>
+              <label className="cn-wide">Assign To
+                <select disabled={!assign && !(edit&&original&&remove)} name="assignedTo" value={owner} onChange={e => setOwner(e.target.value)}>
+                  <option disabled={!!original&&!remove} value="">N/A</option>
+                  {unavailable && <option value={owner} disabled>Admin unavailable</option>}
+                  {choices.map(admin => (
+                    <option disabled={!assign && admin.id!==original} key={admin.id} value={admin.id}>{ownerName(admin.id, admins)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Status
+                <span className="cn-select">
+                  <select name="status" defaultValue={project?.status||"Pending"}>
+                    <option>Pending</option><option>Running</option><option>Completed</option>
+                  </select>
+                </span>
+              </label>
+              <label>Priority
+                <span className="cn-select">
+                  <select name="priority" defaultValue={project?.priority||"Medium"}>
+                    <option value="Low">Low priority</option>
+                    <option value="Medium">Medium priority</option>
+                    <option value="High">High priority</option>
+                  </select>
+                </span>
+              </label>
+              <label>Start date<input defaultValue={project?.start??""} name="start" type="date" required/></label>
+              <label>End date<input defaultValue={project?.end??""} name="end" type="date" required/></label>
+              {error && <p className="cn-wide" role="alert">{error}</p>}
+            </fieldset>
+            <footer>
+              <button type="button" disabled={saving} onClick={close}>Cancel</button>
+              <button type="submit" disabled={saving}>{saving ? "Saving…" : edit?"Save Changes":"＋ Create Project"}</button>
+            </footer>
+          </form>
+        </dialog>, document.body
       )}
     </>
   );

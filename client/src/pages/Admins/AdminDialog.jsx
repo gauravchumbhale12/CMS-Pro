@@ -1,0 +1,49 @@
+import { useState,useEffect,useRef } from "react";
+import { createPortal } from "react-dom";
+import { useAdmin } from "../../context/AdminContext";
+import { normalize } from "../../rights";
+import AccessPanel from "./AccessPanel";
+import "../Projects/NewProjectDialog.css";
+import "./AdminDialog.css";
+
+export default function AdminDialog({admin,save,close}){
+ const {admins}=useAdmin();
+ const ref=useRef(null);
+ const [role,setRole]=useState(admin?.role||"Admin");
+ const [p,setP]=useState(()=>normalize(admin?.permissions||{dashboard:true}));
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const locked=admin?.role==="Super Admin";
+ useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
+ async function submit(e){
+   e.preventDefault();
+   if(busy)return;
+   const f=new FormData(e.currentTarget);
+   const name=f.get("name").trim(),email=f.get("email").trim(),password=f.get("password").trim();
+   if(!name||!email||(!admin&&!password))return setError("Complete all required fields.");
+   if(admins.some(a=>a.id!==admin?.id&&a.email?.trim().toLowerCase()===email.toLowerCase()))return setError("Login already exists.");
+   if(!locked && role==="Super Admin"&&!window.confirm("Grant full Super Admin access?"))return;
+   const live=admin && admins.find(a=>a.id===admin.id);
+   if(admin && (!live || live.role!==admin.role || JSON.stringify(live.permissions)!==JSON.stringify(admin.permissions)))return setError("Access changed. Reopen this account.");
+   setBusy(true);
+   try{
+    await save({...live,name,email,password:password||live?.password,role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:p});
+    close();
+   }catch{setError("Could not save. Check your connection and try again.");setBusy(false)}
+ }
+ return createPortal(<dialog ref={ref} className="cms-new pa-admin" aria-labelledby="pa-title" onCancel={e=>{e.preventDefault();if(!busy)close()}} onClick={e=>{if(e.target===e.currentTarget&&!busy)close()}}>
+ <form onSubmit={submit}>
+ <header><svg width="46" height="46" viewBox="0 0 46 46" fill="none" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="13" fill="#16366a" stroke="#43689a"/><circle cx="23" cy="17" r="6" fill="#a1ceff"/><path d="M11 34a12 10 0 0 1 24 0" fill="#619dff"/></svg>
+ <div><small>ADMIN MANAGEMENT</small><h2 id="pa-title">{admin?"Edit Admin":"Add Admin"}</h2></div>
+ <button type="button" className="cn-close" aria-label="Close" disabled={busy} onClick={close}>×</button></header>
+ <fieldset disabled={busy}>
+ <label>Full name<input required name="name" defaultValue={admin?.name} placeholder="Full name"/></label>
+ <label>Email / Login<input required name="email" defaultValue={admin?.email} placeholder="Email or username"/></label>
+ <label className="cn-wide">{admin?"New password (optional)":"Password"}<input name="password" type="password" autoComplete="new-password" placeholder={admin?"Leave blank to keep current password":"Enter password"} required={!admin}/></label>
+ <label>Role<select value={role} disabled={locked} onChange={e=>setRole(e.target.value)}><option>Admin</option><option>Manager</option><option>Super Admin</option></select></label>
+ <label>Status<select name="status" disabled={locked} defaultValue={locked?"Active":admin?.status||"Active"}><option>Active</option><option>Inactive</option></select></label>
+ {role==="Super Admin"?<p className="cn-wide">Full access to all pages and actions.</p>:<AccessPanel value={p} change={setP}/>}
+ </fieldset>
+ <footer>{error&&<p role="alert">{error}</p>}<button type="button" onClick={close} disabled={busy}>Cancel</button><button type="submit" disabled={busy}>{busy?"Saving…":admin?"Save Changes":"Create Admin"}</button></footer>
+ </form></dialog>,document.body);
+}

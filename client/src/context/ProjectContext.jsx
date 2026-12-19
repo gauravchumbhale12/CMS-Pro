@@ -1,3 +1,7 @@
+import {can} from "../rights";
+import { useAuth } from "./AuthContext";
+import { useAdmin } from "./AdminContext";
+import { eligible, isSuper } from "../assignment/assignment";
 import {
   createContext,
   useContext,
@@ -8,6 +12,8 @@ import {
 import {
   collection,
   addDoc,
+  runTransaction,
+  serverTimestamp,
   updateDoc,
   deleteDoc,
   doc,
@@ -385,77 +391,22 @@ export const ProjectProvider = ({
   children,
 }) => {
 
-  const [
-    projects,
-    setProjects,
-  ] = useState([]);
-
-
-  /* ===================================================
-     REALTIME PROJECTS
-  =================================================== */
-
+  const { currentUser } = useAuth();
+  const { admins } = useAdmin();
+  const actor = admins.find(a => a.id === currentUser?.id);
+  const scope = isSuper(actor) ? "*" : (eligible(actor)||can(actor,"reports")) ? actor.id : "";
+  const [feed, setFeed] = useState(null);
+  const projects = scope && feed?.scope === scope ? feed.rows : [];
+  const projectsReady = !scope || feed?.scope === scope;
+  const projectsError = scope && feed?.scope === scope ? feed.error : "";
   useEffect(() => {
-
-    const projectsRef =
-      collection(
-        db,
-        "projects"
-      );
-
-
-    const unsubscribe =
-      onSnapshot(
-
-        projectsRef,
-
-        (snapshot) => {
-
-          const list =
-            snapshot.docs.map(
-              (item) => ({
-
-                id:
-                  item.id,
-
-                ...item.data(),
-
-              })
-            );
-
-
-          setProjects(
-            list
-          );
-
-
-          console.log(
-            "Projects Loaded:",
-            list
-          );
-
-        },
-
-        (error) => {
-
-          console.error(
-            "Realtime Projects Error:",
-            error
-          );
-
-        }
-
-      );
-
-
-    return () => {
-
-      unsubscribe();
-
-    };
-
-  }, []);
-
+    if (!scope) return;
+    const ref = collection(db,"projects");
+    const source = scope === "*" ? ref : query(ref,where("assignedTo","==",scope));
+    return onSnapshot(source, snap => setFeed({
+      scope, rows:snap.docs.map(item=>({...item.data(),id:item.id})),error:""
+    }), err => setFeed({scope,rows:[],error:err.message}));
+  }, [scope]);
 
   /* ===================================================
      ADD PROJECT
@@ -464,6 +415,7 @@ export const ProjectProvider = ({
   const addProject = async (
     project
   ) => {
+    if (!can(actor,"projects","create")) return false;
 
     try {
 
@@ -522,15 +474,31 @@ export const ProjectProvider = ({
          ADD PROJECT
       ------------------------------------------------ */
 
-      const projectRef =
-        await addDoc(
-          collection(
-            db,
-            "projects"
-          ),
-          projectData
-        );
-
+      const target = !isSuper(actor)&&!can(actor,"projects","assign") ? actor.id : project.assignedTo || null;
+      const projectCollection = collection(db, "projects");
+      let projectRef;
+      if (!target) {
+        projectRef = await addDoc(projectCollection, { ...projectData, assignedTo: null });
+      } else {
+        const newRef = doc(projectCollection);
+        await runTransaction(db, async tx => {
+          const sender = await tx.get(doc(db, "admins", actor.id));
+          if (!can(sender.data(),"projects","create") || (target!==actor.id&&!can(sender.data(),"projects","assign"))) throw Error("Access changed.");
+          const recipient = target === actor.id
+            ? sender
+            : await tx.get(doc(db, "admins", target));
+          if (!eligible(recipient.data())) {
+            throw Error("Select an active admin with Projects permission or N/A.");
+          }
+          tx.set(newRef, {
+            ...projectData,
+            assignedTo: target,
+            assignedBy: actor.id,
+            assignedAt: serverTimestamp(),
+          });
+        });
+        projectRef = newRef;
+      }
 
       console.log(
         "✅ Project Added Successfully"
@@ -612,6 +580,7 @@ export const ProjectProvider = ({
   const updateProject = async (
     project
   ) => {
+    if (!can(actor,"projects","edit")) return false;
 
     try {
 
@@ -763,10 +732,22 @@ export const ProjectProvider = ({
          UPDATE FIREBASE
       ------------------------------------------------ */
 
-      await updateDoc(
-        projectRef,
-        updateData
-      );
+      await runTransaction(db,async tx=>{
+        const who=(await tx.get(doc(db,"admins",actor.id))).data();
+        const live=(await tx.get(projectRef)).data();
+        if(!live||!can(who,"projects","edit")||(!isSuper(who)&&live.assignedTo!==actor.id))throw Error("Edit access changed.");
+        if(Object.hasOwn(project,"previousOwner")){
+          if((live.assignedTo||"")!==project.previousOwner)throw Error("Owner changed. Reopen project.");
+          const next=project.assignedTo||null;
+          if(next!==(live.assignedTo||null)){
+            if(!can(who,"projects",next?"assign":"remove"))throw Error("Assignment access changed.");
+            if(next&&!eligible((await tx.get(doc(db,"admins",next))).data()))throw Error("Admin unavailable.");
+            tx.update(projectRef,{...updateData,assignedTo:next,assignedBy:actor.id,assignedAt:serverTimestamp()});
+            return;
+          }
+        }
+        tx.update(projectRef,updateData);
+      });
 
 
       console.log(
@@ -843,6 +824,7 @@ export const ProjectProvider = ({
   const deleteProject = async (
     id
   ) => {
+    if (!can(actor,"projects","delete")) return false;
 
     if (
       !window.confirm(
@@ -884,23 +866,18 @@ export const ProjectProvider = ({
          DELETE PROJECT
       ------------------------------------------------ */
 
-      await deleteDoc(
-        doc(
-          db,
-          "projects",
-          String(id)
-        )
-      );
-
-
-      /* -----------------------------------------------
-         DELETE PROJECT WORKS
-      ------------------------------------------------ */
+      if(!project)return false;
+      await runTransaction(db,async tx=>{
+        const ref=doc(db,"projects",String(id));
+        const who=(await tx.get(doc(db,"admins",actor.id))).data();
+        const live=(await tx.get(ref)).data();
+        if(!live||!can(who,"projects","delete")||(!isSuper(who)&&live.assignedTo!==actor.id))throw Error("Delete access changed.");
+        tx.delete(ref);
+      });
 
       if (project) {
 
-        const projectId =
-          project.projectId;
+        const projectId = project.id;
 
 
         const q =
@@ -997,6 +974,7 @@ export const ProjectProvider = ({
     projectId,
     work
   ) => {
+    if (!isSuper(actor)) return false;
 
     try {
 
@@ -1102,6 +1080,7 @@ export const ProjectProvider = ({
   const deleteWork = async (
     workId
   ) => {
+    if (!isSuper(actor)) return false;
 
     try {
 
@@ -1171,6 +1150,7 @@ export const ProjectProvider = ({
   const getWorks = async (
     projectId
   ) => {
+    if (!isSuper(actor)) return [];
 
     try {
 
@@ -1607,7 +1587,7 @@ export const ProjectProvider = ({
     <ProjectContext.Provider
       value={{
 
-        projects,
+        projects, projectsReady, projectsError,
 
         addProject,
 

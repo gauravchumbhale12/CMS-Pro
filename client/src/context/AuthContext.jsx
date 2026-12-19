@@ -1,80 +1,32 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-} from "react";
+import {createContext,useContext,useEffect,useMemo,useState} from "react";
+import {useAdmin} from "./AdminContext";
+const AuthContext=createContext(null);
 
-import { useAdmin } from "./AdminContext";
-
-const AuthContext = createContext();
-
-export function AuthProvider({ children }) {
-  const { admins } = useAdmin();
-
-  // Current Logged In User
-  const [currentUser, setCurrentUser] = useState(() => {
-    const savedUser = sessionStorage.getItem("currentUser");
-    return savedUser ? JSON.parse(savedUser) : null;
+export function AuthProvider({children}){
+  const {admins,ready}=useAdmin();
+  const [id,setId]=useState(()=>{
+    try{return JSON.parse(sessionStorage.getItem("currentUser"))?.id||null}
+    catch{return null}
   });
-
-  // Save User in Session
-  useEffect(() => {
-    if (currentUser) {
-      sessionStorage.setItem(
-        "currentUser",
-        JSON.stringify(currentUser)
-      );
-    } else {
-      sessionStorage.removeItem("currentUser");
-    }
-  }, [currentUser]);
-
-  // Realtime Sync with Firestore
-  const latestUser = currentUser && admins.find(
-    (admin) => admin.id === currentUser.id
-  );
-  if (latestUser && latestUser !== currentUser) {
-    setCurrentUser(latestUser);
+  const currentUser=useMemo(()=>{
+    const a=admins.find(item=>item.id===id&&item.status==="Active");
+    if(!a)return null;
+    if(a.role==="Super Admin")return a;
+    return {...a,permissions:{...(a.permissions||{dashboard:true}),admins:false,settings:false}};
+  },[admins,id]);
+  function setCurrentUser(value){
+    const next=typeof value==="function"?value(currentUser):value;
+    setId(next?.id||null);
+    if(!next)sessionStorage.removeItem("currentUser");
   }
-
-  // Login
-  const login = (user) => {
-    setCurrentUser(user);
-  };
-
-  // Logout
-  const logout = () => {
-    setCurrentUser(null);
-    sessionStorage.removeItem("currentUser");
-  };
-
-  // Refresh Current User
-  const refreshCurrentUser = () => {
-    if (!currentUser) return;
-
-    const latestUser = admins.find(
-      (admin) => admin.id === currentUser.id
-    );
-
-    if (latestUser) {
-      setCurrentUser(latestUser);
-    }
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        currentUser,
-        setCurrentUser,
-        login,
-        logout,
-        refreshCurrentUser,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  useEffect(()=>{
+    if(currentUser)sessionStorage.setItem("currentUser",JSON.stringify({id:currentUser.id}));
+    else if(ready)sessionStorage.removeItem("currentUser");
+  },[ready,currentUser]);
+  if(id&&!ready)return <div role="status" style={{padding:24,color:"white"}}>Loading access…</div>;
+  return <AuthContext.Provider value={{currentUser,setCurrentUser,login:setCurrentUser,
+    logout:()=>setCurrentUser(null),refreshCurrentUser:()=>setCurrentUser(currentUser)}}>
+    {children}
+  </AuthContext.Provider>;
 }
-
-export const useAuth = () => useContext(AuthContext);
+export const useAuth=()=>useContext(AuthContext);

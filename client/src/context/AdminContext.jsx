@@ -19,6 +19,7 @@ import { db } from "../firebase/firebase";
 const AdminContext = createContext();
 
 export function AdminProvider({ children }) {
+  const [ready,setReady]=useState(false);
   const [admins, setAdmins] = useState([]);
 
   // =========================
@@ -30,12 +31,12 @@ export function AdminProvider({ children }) {
       collection(db, "admins"),
       (snapshot) => {
         const list = snapshot.docs.map((doc) => ({
-          id: doc.id,
           ...doc.data(),
+          id: doc.id,
         }));
 
-        setAdmins(list);
-      }
+        setAdmins(list); setReady(true);
+      }, () => {setAdmins([]);setReady(true)}
     );
 
     return () => unsubscribe();
@@ -55,7 +56,7 @@ export function AdminProvider({ children }) {
 
       photo: "",
 
-      permissions: {
+      permissions: admin.permissions || {
         dashboard: true,
         projects: false,
         tasks: false,
@@ -105,7 +106,7 @@ export function AdminProvider({ children }) {
   const toggleStatus = async (id) => {
     const admin = admins.find((a) => a.id === id);
 
-    if (!admin) return;
+    if (!admin || admin.role==="Super Admin") return;
 
     await updateDoc(doc(db, "admins", id), {
       status:
@@ -172,7 +173,7 @@ export function AdminProvider({ children }) {
   return (
     <AdminContext.Provider
       value={{
-        admins,
+        admins, ready,
 
         addAdmin,
 

@@ -1,3 +1,5 @@
+import {can} from "../../rights";
+import {useAuth} from "../../context/AuthContext";
 import "./TaskTable.css";
 import { useState } from "react";
 
@@ -9,6 +11,8 @@ import AddTask from "../../pages/Tasks/AddTask";
 import EditTask from "../../pages/Tasks/EditTask";
 
 function TaskTable() {
+  const {currentUser}=useAuth();
+  const allow=k=>can(currentUser,"tasks",k);
   const {
     tasks,
     addTask,
@@ -78,7 +82,7 @@ function TaskTable() {
         <h2>Today's Tasks</h2>
 
         <div className="toolbarRight">
-          <input
+          <input disabled={!allow("search")}
             type="text"
             placeholder="Search Task..."
             value={search}
@@ -87,7 +91,7 @@ function TaskTable() {
             }
           />
 
-          <select
+          <select disabled={!allow("filter")}
             value={filter}
             onChange={(e) =>
               setFilter(e.target.value)
@@ -103,10 +107,10 @@ function TaskTable() {
             </option>
           </select>
 
-          <AddTask
+          {allow("add")&&<AddTask
             onAdd={handleAddTask}
             projects={projects}
-          />
+          />}
         </div>
       </div>
 
@@ -186,7 +190,7 @@ function TaskTable() {
                   </td>
 
                   <td>
-                    <button
+                    {allow("edit")&&<button
                       className="editBtn"
                       onClick={() =>
                         setSelectedTask(
@@ -195,9 +199,9 @@ function TaskTable() {
                       }
                     >
                       Edit
-                    </button>
+                    </button>}
 
-                    <button
+                    {allow("delete")&&<button
                       className="deleteBtn"
                       onClick={() =>
                         handleDelete(
@@ -206,7 +210,7 @@ function TaskTable() {
                       }
                     >
                       Delete
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               )
@@ -215,7 +219,7 @@ function TaskTable() {
         </tbody>
       </table>
 
-      {selectedTask && (
+      {allow("edit")&&selectedTask && (
         <EditTask
           task={selectedTask}
           projects={projects}

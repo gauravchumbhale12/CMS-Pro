@@ -1,3 +1,5 @@
+import {can} from "../../rights";
+import {useAuth} from "../../context/AuthContext";
 import "./SectionCard.css";
 import { useState } from "react";
 
@@ -17,6 +19,8 @@ function SectionCard({
   // ===========================
 
   // Sheet उघडल्यावर Section बंद राहील
+  const {currentUser}=useAuth();
+  const allow=k=>can(currentUser,"work",k);
   const [open, setOpen] = useState(false);
 
   // ===========================
@@ -244,7 +248,7 @@ function SectionCard({
                 No Work Added
               </span>
 
-              <button
+              {allow("add")&&<button
                 type="button"
                 className="empty-add-btn"
                 onClick={(e) => {
@@ -258,7 +262,7 @@ function SectionCard({
 
                 + Add First Work
 
-              </button>
+              </button>}
 
             </div>
 
@@ -312,7 +316,7 @@ function SectionCard({
                       <div className="work-name-wrapper">
 
                         <input
-                          type="checkbox"
+                          disabled={!allow("toggle")} type="checkbox"
                           checked={
                             work.checked || false
                           }
@@ -374,7 +378,7 @@ function SectionCard({
 
                       <input
                         type="text"
-                        className="remark-input"
+                        readOnly={!allow("remark")} className="remark-input"
                         placeholder="Enter remark..."
                         value={
                           work.remark || ""
@@ -403,7 +407,7 @@ function SectionCard({
 
                       {/* Edit */}
 
-                      <button
+                      {allow("edit")&&<button
                         type="button"
                         className="edit-btn"
                         onClick={(e) => {
@@ -418,11 +422,11 @@ function SectionCard({
 
                         ✏
 
-                      </button>
+                      </button>}
 
                       {/* Delete */}
 
-                      <button
+                      {allow("delete")&&<button
                         type="button"
                         className="delete-btn"
                         onClick={(e) => {
@@ -437,7 +441,7 @@ function SectionCard({
 
                         🗑
 
-                      </button>
+                      </button>}
 
                     </div>
 
@@ -453,7 +457,7 @@ function SectionCard({
 
               <div className="section-footer">
 
-                <button
+                {allow("add")&&<button
                   type="button"
                   className="section-add-btn"
                   onClick={(e) => {
@@ -467,7 +471,7 @@ function SectionCard({
 
                   + Add Work
 
-                </button>
+                </button>}
 
               </div>
 

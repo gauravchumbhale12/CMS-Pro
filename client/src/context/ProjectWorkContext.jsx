@@ -1,3 +1,7 @@
+import {can} from "../rights";
+import { useProject } from "./ProjectContext";
+import { useAuth } from "./AuthContext";
+import { isSuper } from "../assignment/assignment";
 import {
   createContext,
   useContext,
@@ -13,10 +17,9 @@ import {
   where,
   doc,
   onSnapshot,
-  orderBy,
   query,
   updateDoc,
-  setDoc,
+  runTransaction,
 } from "firebase/firestore";
 
 import { db } from "../firebase/firebase";
@@ -141,329 +144,86 @@ const DEFAULT_PROJECT_WORKS = {
 
   };
 
-  const ensureDefaultWorks = async (
-    projectId
-  ) => {
+  // A display title is editable. A template slot is identified by its
+  // original document ID, even if the user changed its name or status.
+  const workKey = (section, title) =>
+    JSON.stringify([section, title].map(v => String(v ?? "").trim().toLowerCase()));
 
-    if (
-      projectId === undefined ||
-      projectId === null ||
-      String(projectId).trim() === ""
-    ) {
-      return;
+  const ensureDefaultWorks = async projectId => {
+    if (projectId == null || !String(projectId).trim()) return;
+
+    const snapshot = await getDocs(query(
+      collection(db, "projectWorks"), where("projectId", "==", projectId)
+    ));
+    const ids = new Set();
+    const legacy = new Set();
+    for (const item of snapshot.docs) {
+      const row = item.data();
+      ids.add(item.id);
+      if (row.templateWorkId) ids.add(row.templateWorkId);
+      // Older random-ID rows may predate the stable ID scheme.
+      if (!item.id.startsWith("default__") && !row.templateWorkId) {
+        legacy.add(workKey(row.section, row.title));
+      }
     }
 
-    try {
-
-      /* -----------------------------------------------
-         SUPPORT STRING + NUMBER PROJECT ID
-      ------------------------------------------------ */
-
-      const projectIds = [
-        projectId,
-      ];
-
-      const numericProjectId =
-        Number(projectId);
-
-      if (
-        Number.isFinite(
-          numericProjectId
-        ) &&
-        String(
-          numericProjectId
-        ) ===
-          String(projectId)
-      ) {
-
-        if (
-          !projectIds.some(
-            (value) =>
-              String(value) ===
-              String(
-                numericProjectId
-              )
-          )
-        ) {
-
-          projectIds.push(
-            numericProjectId
-          );
-
-        }
-
+    const missing = [];
+    for (const [section, titles] of Object.entries(DEFAULT_PROJECT_WORKS)) {
+      for (const title of titles) {
+        const id = createDefaultWorkId(projectId, section, title);
+        if (ids.has(id) || legacy.has(workKey(section, title))) continue;
+        missing.push({ ref: doc(db, "projectWorks", id), section, title });
       }
-
-
-      /* -----------------------------------------------
-         LOAD EXISTING WORKS
-         
-         We check BOTH string and number
-         project IDs so old Firebase data
-         also doesn't get duplicated.
-      ------------------------------------------------ */
-
-      const existing = [];
-
-      for (
-        const value of projectIds
-      ) {
-
-        const q =
-          query(
-            collection(
-              db,
-              "projectWorks"
-            ),
-            where(
-              "projectId",
-              "==",
-              value
-            )
-          );
-
-        const snapshot =
-          await getDocs(q);
-
-        snapshot.docs.forEach(
-          (item) => {
-
-            existing.push({
-              id: item.id,
-              ...item.data(),
-            });
-
-          }
-        );
-
-      }
-
-
-      /* -----------------------------------------------
-         CREATE EXISTING WORK KEY SET
-      ------------------------------------------------ */
-
-      const existingKeys =
-        new Set();
-
-      existing.forEach(
-        (item) => {
-
-          const section =
-            String(
-              item.section || ""
-            )
-              .trim()
-              .toLowerCase();
-
-          const title =
-            String(
-              item.title || ""
-            )
-              .trim()
-              .toLowerCase();
-
-          const key =
-            `${section}::${title}`;
-
-          existingKeys.add(
-            key
-          );
-
-        }
-      );
-
-
-      /* -----------------------------------------------
-         CREATE DEFAULT WORKS
-         
-         IMPORTANT:
-         setDoc() + fixed document ID
-         replaces addDoc() here.
-         
-         Same work can never create
-         another Firebase document.
-      ------------------------------------------------ */
-
-      for (
-        const [
-          section,
-          titles,
-        ] of Object.entries(
-          DEFAULT_PROJECT_WORKS
-        )
-      ) {
-
-        for (
-          const title of titles
-        ) {
-
-          const sectionKey =
-            String(section)
-              .trim()
-              .toLowerCase();
-
-          const titleKey =
-            String(title)
-              .trim()
-              .toLowerCase();
-
-          const existingKey =
-            `${sectionKey}::${titleKey}`;
-
-
-          /* -------------------------------------------
-             OLD / EXISTING WORK FOUND
-          ------------------------------------------- */
-
-          if (
-            existingKeys.has(
-              existingKey
-            )
-          ) {
-
-            continue;
-
-          }
-
-
-          /* -------------------------------------------
-             FIXED DOCUMENT ID
-          ------------------------------------------- */
-
-          const defaultWorkId =
-            createDefaultWorkId(
-              projectId,
-              section,
-              title
-            );
-
-
-          const workRef =
-            doc(
-              db,
-              "projectWorks",
-              defaultWorkId
-            );
-
-
-          /* -------------------------------------------
-             CREATE ONLY ONCE
-          ------------------------------------------- */
-
-          await setDoc(
-            workRef,
-            {
-
-              projectId:
-
-                projectId,
-
-              section:
-
-                section,
-
-              title:
-
-                title,
-
-              status:
-
-                "Pending",
-
-              remark:
-
-                "",
-
-              checked:
-
-                false,
-
-              isCustom:
-
-                false,
-
-              createdAt:
-
-                Date.now(),
-
-            },
-            {
-              merge: false,
-            }
-          );
-
-
-          /* -------------------------------------------
-             ADD TO LOCAL CHECK SET
-             
-             This prevents duplicate creation
-             during the same function execution.
-          ------------------------------------------- */
-
-          existingKeys.add(
-            existingKey
-          );
-
-        }
-
-      }
-
-    } catch (error) {
-
-      console.error(
-        "Default project works creation failed:",
-        error
-      );
-
-      throw error;
-
     }
+    if (!missing.length) return;
 
+    // Another tab may have created or edited a row after the query.
+    // Read every candidate before any write; never replace an existing row.
+    await runTransaction(db, async tx => {
+      const checks = await Promise.all(missing.map(row => tx.get(row.ref)));
+      const now = Date.now();
+      missing.forEach(({ref, section, title}, index) => {
+        if (checks[index].exists()) return;
+        tx.set(ref, {
+          projectId, section, title, status: "Pending", checked: false,
+          remark: "", isCustom: false, createdAt: now + index,
+        });
+      });
+    });
   };
 
 export function ProjectWorkProvider({ children }) {
 
-  const [works, setWorks] = useState([]);
-
-
-  /* ===================================================
-     FIREBASE REALTIME LISTENER
-  =================================================== */
-
+  const { projects } = useProject();
+  const { currentUser } = useAuth();
+  const scope = JSON.stringify(projects.map(p=>String(p.id)).sort());
+  const [feed,setFeed] = useState(null);
+  const works = feed?.scope === scope ? feed.rows : [];
   useEffect(() => {
+    const ids = JSON.parse(scope);
+    const parts = new Map();
+    const stops = [];
+    for (let i=0; i<ids.length; i+=10) {
+      const q = query(collection(db,"projectWorks"),where("projectId","in",ids.slice(i,i+10)));
+      stops.push(onSnapshot(q, snap => {
+        parts.set(i,snap.docs.map(item=>({...item.data(),id:item.id})));
+        setFeed({scope, rows:[...parts.values()].flat().sort((a,b)=>a.createdAt-b.createdAt)});
+      }, err => {
+        parts.delete(i);
+        setFeed({scope,rows:[...parts.values()].flat()});
+        console.error("Could not load assigned work",err);
+      }));
+    }
+    return () => stops.forEach(stop=>stop());
+  },[scope]);
 
-    const q = query(
-      collection(db, "projectWorks"),
-      orderBy("createdAt", "asc")
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-
-        const data = snapshot.docs.map((item) => ({
-          id: item.id,
-          ...item.data(),
-        }));
-
-        setWorks(data);
-
-      },
-      (error) => {
-
-        console.error(
-          "Project Works Listener Error:",
-          error
-        );
-
-      }
-    );
-
-    return () => unsubscribe();
-
-  }, []);
-
+  const canUse = pid => projects.some(p=>String(p.id)===String(pid));
+  const checkWork = (id,key) => {
+    if(!can(currentUser,"work",key))throw Error("Work action unavailable");
+    if (!isSuper(currentUser) && !works.some(w=>w.id===id && canUse(w.projectId))) {
+      throw Error("This project is no longer available.");
+    }
+  };
 
   /* ===================================================
      ADD WORK
@@ -474,6 +234,7 @@ export function ProjectWorkProvider({ children }) {
   =================================================== */
 
   const addWork = async (work) => {
+    if (!can(currentUser,"work","add") || !canUse(work?.projectId)) throw Error("Project unavailable");
 
     if (!work) {
       return;
@@ -514,20 +275,30 @@ export function ProjectWorkProvider({ children }) {
     id,
     data
   ) => {
+    checkWork(id,"edit");
 
     if (!id) {
       return;
     }
 
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      ),
-      data
-    );
-
+    const ref = doc(db, "projectWorks", id);
+     const changes = { ...data };
+     delete changes.templateWorkId;
+     const row = works.find(item => item.id === id);
+     if (row && !id.startsWith("default__") && !row.templateWorkId &&
+         row.isCustom !== true && typeof changes.title === "string") {
+       // Keep the original template slot when renaming a legacy default.
+       for (const [section, titles] of Object.entries(DEFAULT_PROJECT_WORKS)) {
+         const original = titles.find(title =>
+           workKey(section, title) === workKey(row.section, row.title));
+         if (original) {
+           changes.templateWorkId = createDefaultWorkId(row.projectId, section, original);
+           break;
+         }
+       }
+     }
+     await updateDoc(ref, changes);
+ 
   };
 
 
@@ -539,6 +310,7 @@ export function ProjectWorkProvider({ children }) {
     id,
     status
   ) => {
+    checkWork(id,"toggle");
 
     if (!id) {
       return;
@@ -566,6 +338,7 @@ export function ProjectWorkProvider({ children }) {
     id,
     remark
   ) => {
+    checkWork(id,"remark");
 
     if (!id) {
       return;
@@ -592,6 +365,7 @@ export function ProjectWorkProvider({ children }) {
   const toggleWork = async (
     work
   ) => {
+    checkWork(work?.id,"toggle");
 
     if (!work?.id) {
       return;
@@ -629,6 +403,7 @@ export function ProjectWorkProvider({ children }) {
   const deleteWork = async (
     id
   ) => {
+    checkWork(id,"delete");
 
     if (!id) {
       return;

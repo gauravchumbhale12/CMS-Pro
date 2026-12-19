@@ -1,0 +1,83 @@
+dialog.cms-new {
+  color-scheme: dark;
+  width: min(600px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  inset: 0;
+  overflow: auto;
+  background: #172337;
+  color: #f5f9ff;
+  border: 1px solid #384c68;
+  border-radius: 20px;
+  box-shadow: 0 24px 90px #0009;
+  font: 14px/1.4 "Segoe UI", sans-serif;
+  --pad: clamp(18px, 4vw, 30px);
+}
+.cms-new::backdrop {background: #030915bd; backdrop-filter: blur(6px)}
+.cms-new *, .cms-new {box-sizing: border-box}
+.cms-new form {display:block; margin:0; padding:0; background:none}
+.cms-new header, .cms-new footer {
+  display:flex; align-items:center; gap:14px;
+  padding: 22px var(--pad);
+}
+.cms-new header {
+  background: radial-gradient(ellipse at top left,#254271,transparent 85%),#192942;
+  border-bottom:1px solid #30425d;
+}
+.cms-new header svg {flex:none}
+.cms-new small {color:#9ac4ff; font-size:10px; letter-spacing:1.65px; font-weight:700}
+.cms-new h2 {margin:3px 0 0; color:white; font-size:24px; line-height:1.2; letter-spacing:-.5px}
+.cms-new fieldset {
+  margin:0; min-width:0; padding:24px var(--pad) 28px;
+  display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:18px;
+  border:0;
+}
+.cms-new .cn-wide {grid-column:1/-1}
+.cms-new label {display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:7px; font:600 13px/1.4 "Segoe UI",sans-serif; color:#dbe6f5}
+.cms-new :is(input, select) {
+  width:100%; min-width:0; margin:0; height:46px; padding:0 13px;
+  font:400 15px "Segoe UI",sans-serif;
+  color:#f1f6ff; background:#0d182a;
+  border:1px solid #364862; border-radius:10px;
+}
+.cms-new input::placeholder {color:#8497b1}
+.cms-new input[type=date] {color-scheme:dark}
+.cms-new input::-webkit-calendar-picker-indicator {cursor:pointer}
+.cms-new .cn-select {position:relative; min-width:0}
+.cms-new select {padding-left:32px; cursor:pointer}
+.cms-new .cn-select::before {
+  content:""; position:absolute; top:calc(50% - 4px); left:14px;
+  width:8px; height:8px; border-radius:50%; background:#f9bc58; pointer-events:none;
+}
+.cms-new .cn-select:has(option:nth-child(2):checked)::before {background:#6faaff}
+.cms-new .cn-select:has(option:nth-child(3):checked)::before {background:#48d9a8}
+.cms-new .cn-select:has(option[value=High]:checked)::before {background:#ff797c}
+.cms-new .cn-select:has(option[value=Low]:checked)::before {background:#48d9a8}
+.cms-new :is(input, select):focus, .cms-new button:focus-visible {
+  outline:0; border-color:#649bff; box-shadow:0 0 0 3px #3c82ff33;
+}
+.cms-new [role=alert] {margin:0; color:#ffabab}
+.cms-new footer {justify-content:flex-end; border-top:1px solid #30425d; background:#131f32; padding-block:18px}
+.cms-new button {
+  margin:0; width:auto; height:43px; padding:0 20px; cursor:pointer;
+  background:#1e2e44; border:1px solid #3b4d67; border-radius:10px;
+  font:600 14px "Segoe UI",sans-serif; color:#e4edfb;
+}
+.cms-new button.cn-close {margin-left:auto; flex:none; width:34px; height:34px; font:22px/1 sans-serif; padding:0}
+.cms-new button[type=submit] {
+  background:linear-gradient(135deg,#367afa,#2056d8);
+  border-color:#4a86ff; color:white; box-shadow:0 5px 18px #115bee33;
+}
+.cms-new button:hover {filter:brightness(1.15)}
+.cms-new button:disabled {opacity:.65; cursor:wait}
+@media(max-width:510px) {
+  .cms-new fieldset {grid-template-columns:minmax(0,1fr); gap:12px; padding-block:16px}
+  .cms-new header {gap:10px; padding-block:16px}
+  .cms-new header svg {width:38px}
+  .cms-new h2 {font-size:19px}
+  .cms-new small {font-size:9px; letter-spacing:1px}
+  .cms-new footer {gap:8px; padding-block:12px}
+  .cms-new button {padding-inline:12px}
+}

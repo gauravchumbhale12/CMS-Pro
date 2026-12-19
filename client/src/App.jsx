@@ -1,216 +1,44 @@
-
-import { lazy, Suspense } from "react";
-
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Navigate,
-} from "react-router-dom";
-
+import {lazy,Suspense} from "react";
+import {BrowserRouter,Routes,Route,Navigate} from "react-router-dom";
 import Login from "./pages/Login/Login";
-import { useAuth } from "./context/AuthContext";
+import {useAuth} from "./context/AuthContext";
+import {FEATURES} from "./config/features";
+import {can} from "./rights";
 
-// ==========================================
-// LAZY LOADING
-// ==========================================
-
-const Dashboard = lazy(
-  () => import("./pages/Dashboard/Dashboard")
-);
-
-const Projects = lazy(
-  () => import("./pages/Projects/Projects")
-);
-
-const ProjectSheet = lazy(
-  () => import("./pages/ProjectSheet/ProjectSheet")
-);
-
-const Tasks = lazy(
-  () => import("./pages/Tasks/Tasks")
-);
-
-const Reports = lazy(
-  () => import("./pages/Reports/Reports")
-);
-
-const Admins = lazy(
-  () => import("./pages/Admins/Admins")
-);
-
-const Settings = lazy(
-  () => import("./pages/Settings/Settings")
-);
-
-// ==========================================
-// OPTIONAL CAD MODULE
-// ==========================================
-
-const CADAnalysis =
-  import.meta.env.VITE_CAD_ANALYSIS === "true"
-    ? lazy(() => import("./pages/CADAnalysis/CADAnalysis"))
-    : null;
-
-// ==========================================
-// PROTECTED ROUTE
-// ==========================================
-
-function ProtectedRoute({
-  children,
-  superAdminOnly = false,
-}) {
-  const { currentUser } = useAuth();
-
-  if (!currentUser) {
-    return <Navigate to="/" replace />;
-  }
-
-  if (
-    superAdminOnly &&
-    currentUser.role !== "Super Admin"
-  ) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  return children;
+const Dashboard=lazy(()=>import("./pages/Dashboard/Dashboard"));
+const Projects=lazy(()=>import("./pages/Projects/Projects"));
+const ProjectSheet=lazy(()=>import("./pages/ProjectSheet/ProjectSheet"));
+const Tasks=lazy(()=>import("./pages/Tasks/Tasks"));
+const Reports=lazy(()=>import("./pages/Reports/Reports"));
+const Admins=lazy(()=>import("./pages/Admins/Admins"));
+const Settings=lazy(()=>import("./pages/Settings/Settings"));
+const CAD=FEATURES.CAD_ANALYSIS?lazy(()=>import("./pages/CADAnalysis/CADAnalysis")):null;
+const pages=[
+  ["/dashboard","dashboard",Dashboard],
+  ["/projects","projects",Projects],
+  ["/tasks","tasks",Tasks],
+  ["/reports","reports",Reports],
+  ["/admins","admins",Admins],
+  ["/settings","settings",Settings],
+  ["/cad-analysis","cadAnalysis",CAD],
+  ["/project-sheet/:id","projects",ProjectSheet,"sheet"]
+];
+function Guard({page,action,children}){
+ const {currentUser,logout}=useAuth();
+ if(!currentUser)return <Navigate to="/" replace/>;
+ if(children&&can(currentUser,page,action))return children;
+ const home=pages.find(([,key,component,a])=>component&&!a&&can(currentUser,key));
+ if(home)return <Navigate to={home[0]} replace/>;
+ return <main style={{color:"white",padding:32}}>No pages enabled. Contact your Super Admin. <button onClick={logout}>Log out</button></main>;
 }
-
-// ==========================================
-// APP
-// ==========================================
-
-function App() {
-  return (
-    <BrowserRouter>
-
-      <Suspense
-        fallback={
-          <div role="status" style={{ padding: 24 }}>
-            Loading...
-          </div>
-        }
-      >
-
-        <Routes>
-
-          {/* LOGIN */}
-
-          <Route
-            path="/"
-            element={<Login />}
-          />
-
-          {/* DASHBOARD */}
-
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* PROJECTS */}
-
-          <Route
-            path="/projects"
-            element={
-              <ProtectedRoute>
-                <Projects />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* PROJECT SHEET */}
-
-          <Route
-            path="/project-sheet/:id"
-            element={
-              <ProtectedRoute>
-                <ProjectSheet />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* TASKS */}
-
-          <Route
-            path="/tasks"
-            element={
-              <ProtectedRoute>
-                <Tasks />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* REPORTS */}
-
-          <Route
-            path="/reports"
-            element={
-              <ProtectedRoute>
-                <Reports />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* CAD ANALYSIS - OPTIONAL MODULE */}
-
-          <Route
-            path="/cad-analysis"
-            element={
-              <ProtectedRoute>
-                {CADAnalysis ? (
-                  <CADAnalysis />
-                ) : (
-                  <Navigate
-                    to="/dashboard"
-                    replace
-                  />
-                )}
-              </ProtectedRoute>
-            }
-          />
-
-          {/* ADMINS */}
-
-          <Route
-            path="/admins"
-            element={
-              <ProtectedRoute superAdminOnly={true}>
-                <Admins />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* SETTINGS */}
-
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute superAdminOnly={true}>
-                <Settings />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* INVALID ROUTE */}
-
-          <Route
-            path="*"
-            element={
-              <Navigate to="/" replace />
-            }
-          />
-
-        </Routes>
-
-      </Suspense>
-
-    </BrowserRouter>
-  );
+export default function App(){
+ return <BrowserRouter><Suspense fallback={<div role="status" style={{padding:24}}>Loading…</div>}>
+   <Routes>
+    <Route path="/" element={<Login/>}/>
+    {pages.map(([path,page,Page,action])=>
+     <Route key={path} path={path} element={<Guard page={page} action={action}>{Page&&<Page/>}</Guard>}/>
+    )}
+    <Route path="*" element={<Navigate to="/" replace/>}/>
+   </Routes>
+ </Suspense></BrowserRouter>;
 }
-
-export default App;

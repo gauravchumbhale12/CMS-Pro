@@ -1,0 +1,24 @@
+dialog.cms-new.pa-admin{width:min(830px,96vw)}
+.pa-admin fieldset{gap:12px 18px}
+.pa-admin footer{position:sticky;bottom:0;flex-wrap:wrap;z-index:2}
+.pa-admin footer p{flex:1 1 210px}
+.pa-panel{min-width:0;border-top:1px solid #394964;margin-top:6px;padding-top:16px}
+.pa-line,.pa-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pa-line{justify-content:space-between;font-size:16px}
+.pa-line span,.pa-panel p{font-size:13px;color:#a7bedc;margin:6px 0}
+.pa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:10px 0 14px}
+.pa-grid.pa-pages{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+.pa-admin .pa-grid label{display:flex;align-items:center;background:#101c30;border:1px solid #304059;border-radius:9px;padding:10px;cursor:pointer}
+.pa-admin .pa-grid label:has(:checked){background:#193665;border-color:#3869a7}
+.pa-admin input[type=checkbox]{appearance:auto;accent-color:#4387ff;cursor:pointer;width:16px;height:16px;flex:none;padding:0;vertical-align:middle}
+.pa-admin .pa-tabs button,.pa-pages label{text-transform:capitalize}
+.pa-admin .pa-tabs button{height:36px;font-size:13px;padding:0 12px}
+.pa-tabs{margin-bottom:14px}
+.pa-tabs button[aria-pressed=true]{background:#2663e4;border-color:#558ff7}
+.pa-scroll{overflow:auto;border:1px solid #31435d;border-radius:10px;margin-top:10px}
+.pa-admin .pa-scroll table{width:100%;min-width:630px;border-collapse:collapse;background:#101b2d}
+.pa-admin .pa-scroll :is(th,td){padding:9px 5px;text-align:center;font:500 13px "Segoe UI",sans-serif;color:#dce8fa;border-bottom:1px solid #2a3b53}
+.pa-admin .pa-scroll th:first-child{text-align:left;padding-left:12px;position:sticky;left:0;background:#15233a}
+.pa-admin .pa-scroll thead th{background:#23334c;color:#bdd7ff}
+.pa-admin .pa-scroll tr:hover{transform:none;background:#1d304d}
+.pa-admin label:has(input:disabled){opacity:.6}

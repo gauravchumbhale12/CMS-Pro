@@ -1,3 +1,5 @@
+import {can} from "../../rights";
+import {useAuth} from "../../context/AuthContext";
 import "./ProjectSheet.css";
 
 import { useEffect, useState } from "react";
@@ -14,10 +16,14 @@ import { useProject } from "../../context/ProjectContext";
 import { useProjectWork } from "../../context/ProjectWorkContext";
 
 function ProjectSheet() {
+  const { id } = useParams();
+  return <Register key={id}/>;
+}
+function Register() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const { projects } = useProject();
+  const { projects, projectsReady, projectsError } = useProject();
 
   const {
     addWork,
@@ -29,6 +35,7 @@ function ProjectSheet() {
     updateRemark,
   } = useProjectWork();
 
+  const {currentUser}=useAuth();
   const [showAddWork, setShowAddWork] = useState(false);
   const [selectedSection, setSelectedSection] = useState("");
   const [selectedWork, setSelectedWork] = useState(null);
@@ -69,6 +76,12 @@ function ProjectSheet() {
   // LOADING
   // =====================================================
 
+  if (!project && projectsReady) {
+    return <div className="project-loading"><div className="loading-card">
+      <p>{projectsError || "Project unavailable or no longer assigned."}</p>
+      <button onClick={()=>navigate("/projects",{replace:true})}>Back to projects</button>
+    </div></div>;
+  }
   if (!project) {
     return (
       <div className="project-loading">
@@ -679,7 +692,7 @@ function ProjectSheet() {
             ADD WORK POPUP
         ================================================= */}
 
-        {showAddWork && (
+        {can(currentUser,"work","add") && showAddWork && (
 
           <AddWork
 
@@ -712,7 +725,7 @@ function ProjectSheet() {
             EDIT WORK POPUP
         ================================================= */}
 
-        {selectedWork && (
+        {can(currentUser,"work","edit") && selectedWork && (
 
           <EditWork
 

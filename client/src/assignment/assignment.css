@@ -1,0 +1,35 @@
+.ap-projects {min-width:0;max-width:100%}
+.ap-projects [role=status]:not(:empty){color:#93c5fd;margin-bottom:12px}
+.ap-scroll {overflow:auto}
+.ap-scroll table {min-width:970px}
+.ap-scroll td:last-child {min-width:190px}
+.ap-projects button.ap-primary,.ap-projects button.ap-owner,.ap-dialog button {
+  border:1px solid #426490;background:#193458;color:#d7eaff;
+  font:600 13px "Segoe UI",sans-serif;cursor:pointer;padding:10px 14px;border-radius:9px
+}
+.ap-projects button.ap-primary {background:#2563eb;color:white;border-color:#3977ed;padding:13px 17px}
+.ap-projects button.ap-owner {white-space:normal;max-width:200px;overflow-wrap:anywhere}
+.ap-projects button:hover:not(:disabled){filter:brightness(1.14)}
+.ap-projects button:disabled {opacity:.5;cursor:not-allowed}
+.ap-dialog {padding:0;width:min(620px,94vw);max-height:90dvh;margin:auto;background:#111d31;
+  color:#edf4ff;border:1px solid #385172;border-radius:18px;box-shadow:0 30px 100px #0007;color-scheme:dark}
+.ap-dialog::backdrop {background:#030915b8}
+.ap-body {padding:22px}
+.ap-dialog header,.ap-list label {display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ap-dialog h2 {font-size:22px;color:white}
+.ap-dialog fieldset {border:0;margin:16px 0 0;display:grid;gap:14px;min-width:0;padding:0}
+.ap-dialog label,.ap-dialog header span {font-size:13px;color:#c7d5ea}
+.ap-dialog select,.ap-dialog input[type=search] {box-sizing:border-box;width:100%;min-width:0;background:#0b1425;
+  color:white;border:1px solid #344760;border-radius:8px;padding:12px;font-size:14px}
+.ap-dialog select {margin-top:6px}
+.ap-list {max-height:37vh;overflow:auto;border-block:1px solid #334865}
+.ap-list label {flex-wrap:nowrap;cursor:pointer;padding:13px 6px;border-bottom:1px solid #24344f}
+.ap-list label:has(:checked){background:#162e51}
+.ap-list input {width:17px;height:17px;flex:none;accent-color:#3b82f6}
+.ap-list span:first-of-type {flex:1;color:white}
+.ap-list span {overflow-wrap:anywhere}
+.ap-list span:last-child {max-width:35%}
+.ap-list small {display:block;margin-top:4px;color:#98aec9;font-size:12px}
+.ap-dialog [role=alert] {color:#fecaca}
+.ap-counts {display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+@media print {.ap-counts button{background:white!important;color:black!important;border:0!important;padding:3px!important}}

@@ -1,302 +1,136 @@
 import "./Navbar.css";
-
-import {
-  FaBell,
-  FaUserCircle,
-  FaCamera,
-} from "react-icons/fa";
-
-import {
-  useState,
-  useEffect,
-  useRef,
-} from "react";
-
+import { FiBell, FiCamera, FiClock, FiLogOut, FiUser, FiX } from "react-icons/fi";
+import { useEffect, useRef, useState } from "react";
 import { useNotification } from "../../context/NotificationContext";
 import { useAuth } from "../../context/AuthContext";
 import { useAdmin } from "../../context/AdminContext";
-
 import { useNavigate } from "react-router-dom";
 
-function Navbar() {
-
-  const [time, setTime] = useState(new Date());
-
-  const [showPanel, setShowPanel] =
-    useState(false);
-
+export default function Navbar() {
+  const [time, setTime] = useState(() => new Date());
+  const [showPanel, setShowPanel] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
-
-  const { notifications } =
-    useNotification();
-
-  const {
-    currentUser,
-    logout,
-    refreshCurrentUser,
-  } = useAuth();
-
-  const {
-    updateProfilePhoto,
-  } = useAdmin();
-
+  const notificationRef = useRef(null);
+  const bellRef = useRef(null);
+  const { notifications } = useNotification();
+  const { currentUser, logout, refreshCurrentUser } = useAuth();
+  const { updateProfilePhoto } = useAdmin();
   const navigate = useNavigate();
 
-  // ===========================
-  // Live Clock
-  // ===========================
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
-
-    const timer = setInterval(() => {
-
-      setTime(new Date());
-
-    },1000);
-
-    return () => clearInterval(timer);
-
-  },[]);
-
-  // ===========================
-  // Upload Profile Photo
-  // ===========================
-
-  const handleImageChange = (e) => {
-
-    const file = e.target.files[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-
-      alert("Please select an image.");
-
-      return;
-
+    if (!showPanel) return;
+    function outside(e) {
+      if (!notificationRef.current?.contains(e.target)) setShowPanel(false);
     }
-
-    const reader = new FileReader();
-
-    reader.onloadend = async () => {
-
-      try{
-
-        await updateProfilePhoto(
-
-          currentUser.id,
-
-          reader.result
-
-        );
-
-        refreshCurrentUser();
-
-        alert(
-          "Profile Photo Updated Successfully."
-        );
-
+    function escape(e) {
+      if (e.key === "Escape") {
+        setShowPanel(false);
+        bellRef.current?.focus();
       }
-
-      catch(error){
-
-        console.error(error);
-
-        alert(
-          "Failed to update profile photo."
-        );
-
-      }
-
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
     };
+  }, [showPanel]);
 
-    reader.readAsDataURL(file);
+  async function handleImageChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !currentUser?.id || uploading) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const photo = await new Promise((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      await updateProfilePhoto(currentUser.id, photo);
+      refreshCurrentUser();
+      alert("Profile Photo Updated Successfully.");
+    } catch (error) {
+      console.error(error);
+      alert("Failed to update profile photo.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
-  };
-
-  // ===========================
-  // Logout
-  // ===========================
-
-  const handleLogout = () => {
-
+  function handleLogout() {
     logout();
-
     navigate("/");
+  }
+  const count = notifications.length;
+  const clock = time.toLocaleTimeString("en-IN", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true
+  });
+  const date = time.toLocaleDateString("en-IN", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric"
+  });
 
-  };
-  return (
-  <div className="navbar">
-
-    {/* ===========================
-        Live Clock
-    =========================== */}
-
+  return <header className="navbar cms-navbar">
     <div className="live-clock">
-
-      <h2>
-        {time.toLocaleTimeString("en-IN", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: true,
-        })}
-      </h2>
-
-      <p>
-        {time.toLocaleDateString("en-IN", {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })}
-      </p>
-
+      <span className="cms-clock-icon" aria-hidden="true"><FiClock/></span>
+      <div className="cms-clock-text">
+        <time className="cms-clock-time" dateTime={time.toISOString()}>{clock}</time>
+        <p>{date}</p>
+      </div>
     </div>
-
-    {/* ===========================
-        Right Side
-    =========================== */}
-
     <div className="nav-right">
-
-      {/* Profile */}
-
       <div className="profile">
-
-        <div
-          className="profile-image-box"
-          onClick={() =>
-            fileInputRef.current.click()
-          }
-        >
-
-          {currentUser?.photo ? (
-
-            <img
-              src={currentUser.photo}
-              alt="Profile"
-              className="profile-image"
-            />
-
-          ) : (
-
-            <FaUserCircle className="profile-icon" />
-
-          )}
-
-          <div className="camera-icon">
-            <FaCamera />
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={handleImageChange}
-          />
-
-        </div>
-
+        <button type="button" className="profile-image-box"
+          aria-label="Change profile photo" title="Change profile photo"
+          disabled={!currentUser?.id || uploading}
+          onClick={() => fileInputRef.current?.click()}>
+          {currentUser?.photo
+            ? <img className="profile-image" src={currentUser.photo} alt=""/>
+            : <FiUser className="profile-icon" aria-hidden="true"/>}
+          <span className="camera-icon" aria-hidden="true"><FiCamera/></span>
+        </button>
+        <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleImageChange}/>
         <div className="profile-text">
-
-          <h4>
-            {currentUser?.name || "Guest"}
-          </h4>
-
-          <p>
-            {currentUser?.role || ""}
-          </p>
-
+          <h4 title={currentUser?.name || "Guest"}>{currentUser?.name || "Guest"}</h4>
+          <p>{currentUser?.role || ""}</p>
         </div>
-
       </div>
-
-      {/* Notification */}
-
-      <div
-        className="notification-box"
-        onClick={() =>
-          setShowPanel(!showPanel)
-        }
-      >
-
-        <FaBell className="icon" />
-
-        {notifications.length > 0 && (
-
-          <span className="notification-badge">
-
-            {notifications.length}
-
-          </span>
-
-        )}
-
-        {showPanel && (
-
-          <div className="notification-panel">
-
-            <h4>Notifications</h4>
-
-            {notifications.length === 0 ? (
-
-              <p className="empty">
-
-                No Notifications
-
-              </p>
-
-            ) : (
-
-              notifications.map((item) => (
-
-                <div
-                  key={item.id}
-                  className="notification-item"
-                >
-
-                  <strong>
-
-                    {item.message}
-
-                  </strong>
-
-                  <small>
-
-                    {item.time}
-
-                  </small>
-
-                </div>
-
-              ))
-
-            )}
-
+      <div className="notification-box" ref={notificationRef}>
+        <button type="button" className="cms-bell" ref={bellRef}
+          aria-label={count ? `Notifications, ${count} items` : "Notifications"}
+          aria-expanded={showPanel}
+          onClick={() => setShowPanel(v => !v)}>
+          <FiBell aria-hidden="true"/>
+          {count > 0 && <span className="notification-badge">{count > 99 ? "99+" : count}</span>}
+        </button>
+        {showPanel && <section className="notification-panel" aria-label="Notifications">
+          <div className="cms-notice-heading">
+            <h4>Notifications <span>{count}</span></h4>
+            <button type="button" className="cms-notice-close" aria-label="Close notifications" onClick={() => {setShowPanel(false);bellRef.current?.focus()}}><FiX/></button>
           </div>
-
-        )}
-
+          {count === 0
+            ? <div className="cms-no-notices"><FiBell aria-hidden="true"/><p>No notifications</p></div>
+            : <div className="cms-notice-list">{notifications.map(item =>
+              <div className="notification-item" key={item.id}>
+                <strong>{item.message}</strong><small>{item.time}</small>
+              </div>
+            )}</div>}
+        </section>}
       </div>
-
-      {/* Logout */}
-
-      <button
-        className="logout-btn"
-        onClick={handleLogout}
-      >
-
-        Logout
-
+      <button className="logout-btn" type="button" onClick={handleLogout}>
+        <FiLogOut aria-hidden="true"/><span>Logout</span>
       </button>
-
     </div>
-
-  </div>
-);
-
+  </header>;
 }
-
-export default Navbar;

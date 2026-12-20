@@ -46,20 +46,7 @@ function Sidebar() {
       ================================== */}
 
       <div className="sidebar-logo">
-
-        <img
-          src={logo}
-          alt="OM SAI MOULDS & PLASTICS PVT. LTD."
-        />
-
-        <h2>OM SAI</h2>
-
-        <h3>MOULDS &amp; PLASTICS</h3>
-
-        <h4>PVT. LTD.</h4>
-
-        <p>Company Management System</p>
-
+        <img src={logo} alt="OM SAI company logo" />
       </div>
 
       <div className="sidebar-divider" />

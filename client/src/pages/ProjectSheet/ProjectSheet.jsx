@@ -1,757 +1,198 @@
-import {can} from "../../rights";
-import {useAuth} from "../../context/AuthContext";
-import "./ProjectSheet.css";
-
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-
+import {useEffect,useRef,useState} from "react";
+import {useNavigate,useParams} from "react-router-dom";
+import {FiArrowLeft,FiCheckCircle,FiClock,FiFolder,FiGrid,FiList,FiMenu,FiPlus,FiSearch,FiEdit2,FiTrash2,FiX} from "react-icons/fi";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import Navbar from "../../components/Navbar/Navbar";
+import {useProject} from "../../context/ProjectContext";
+import {useProjectWork} from "../../context/ProjectWorkContext";
+import {useAuth} from "../../context/AuthContext";
+import {can} from "../../rights";
+import {completed,filterWorks,percent,summarize} from "./workRegister";
+import WorkDialog from "./WorkDialog";
+import "./ProjectSheet.css";
 
-import AddWork from "../../components/ProjectWork/AddWork";
-import EditWork from "../../components/ProjectWork/EditWork";
-import SectionCard from "../../components/ProjectWork/SectionCard";
-
-import { useProject } from "../../context/ProjectContext";
-import { useProjectWork } from "../../context/ProjectWorkContext";
-
-function ProjectSheet() {
-  const { id } = useParams();
-  return <Register key={id}/>;
+export default function ProjectSheet(){
+  const {id}=useParams();
+  return <Register key={id} id={id}/>;
 }
-function Register() {
-  const navigate = useNavigate();
-  const { id } = useParams();
-
-  const { projects, projectsReady, projectsError } = useProject();
-
-  const {
-    addWork,
-    getProjectWorks,
-    ensureDefaultWorks,
-    toggleWork,
-    deleteWork,
-    updateWork,
-    updateRemark,
-  } = useProjectWork();
-
+function Register({id}){
+  const navigate=useNavigate();
   const {currentUser}=useAuth();
-  const [showAddWork, setShowAddWork] = useState(false);
-  const [selectedSection, setSelectedSection] = useState("");
-  const [selectedWork, setSelectedWork] = useState(null);
-
-  // =====================================================
-  // FIND PROJECT
-  // =====================================================
-
-  const project = projects.find(
-    (item) =>
-      String(item.id) === String(id)
-  );
-
-  // =====================================================
-  // DEFAULT WORKS
-  // =====================================================
-
-  useEffect(() => {
-    if (!project?.id) return;
-
-    ensureDefaultWorks(project.id).catch((error) => {
-      console.error(
-        "Failed to create default project works:",
-        error
-      );
+  const {projects,projectsReady,projectsError}=useProject();
+  const {getProjectWorks,ensureDefaultWorks,worksReady,worksError,addWork,updateWork,updateRemark,toggleWork,deleteWork}=useProjectWork();
+  const project=projects.find(p=>String(p.id)===String(id));
+  const allowed=can(currentUser,"projects","sheet");
+  const allow=key=>can(currentUser,"work",key);
+  const [section,setSection]=useState("");
+  const [status,setStatus]=useState("All");
+  const [search,setSearch]=useState("");
+  const [modal,setModal]=useState(null);
+  const [error,setError]=useState("");
+  const [seed,setSeed]=useState("loading");
+  const [pending,setPending]=useState({});
+  const [drafts,setDrafts]=useState({});
+  const [menu,setMenu]=useState(false);
+  const draftRef=useRef(new Map());
+  const lock=useRef(new Set());
+  const tableRef=useRef(null);
+  const retryRef=useRef(null);
+  useEffect(()=>{
+    if(!project?.id||!allowed)return;
+    let active=true;
+    ensureDefaultWorks(project.id).then(()=>{if(active)setSeed("ready")}).catch(e=>{
+      if(active){setSeed("error");setError(e?.message||"Could not initialize works.")}
     });
-  }, [project?.id, ensureDefaultWorks]);
+    return ()=>{active=false};
+  },[project?.id,ensureDefaultWorks,allowed]);
+  useEffect(()=>{
+    const guard=e=>{if(draftRef.current.size){e.preventDefault();e.returnValue="";}};
+    window.addEventListener("beforeunload",guard);
+    return ()=>window.removeEventListener("beforeunload",guard);
+  },[]);
+  const works=project?getProjectWorks(project.id):[];
+  const groups=summarize(works);
+  const done=works.filter(completed).length;
+  const progress=percent(done,works.length);
+  const rows=filterWorks(works,section,status,search);
+  const active=groups.find(g=>g.name===section);
+  const sectionTotal=active?.total??works.length;
+  const sectionDone=active?.done??done;
+  const ready=worksReady!==false&&seed!=="loading";
+  const allowRemark=allow("remark");
 
-  // =====================================================
-  // PROJECT WORKS
-  // =====================================================
-
-  const works = project
-    ? getProjectWorks(project.id)
-    : [];
-
-  // =====================================================
-  // LOADING
-  // =====================================================
-
-  if (!project && projectsReady) {
-    return <div className="project-loading"><div className="loading-card">
-      <p>{projectsError || "Project unavailable or no longer assigned."}</p>
-      <button onClick={()=>navigate("/projects",{replace:true})}>Back to projects</button>
-    </div></div>;
+  function changeRemark(work,value){
+    if(!allowRemark)return;
+    const previous=draftRef.current.get(work.id);
+    const record={value,state:"dirty",saving:previous?.saving||false,original:previous?.original??String(work.remark??"")};
+    draftRef.current.set(work.id,record);
+    setDrafts(old=>({...old,[work.id]:{...record}}));
   }
-  if (!project) {
-    return (
-      <div className="project-loading">
-
-        <div className="loading-card">
-
-          <div className="loading-spinner"></div>
-
-          <h2>
-            Loading Project...
-          </h2>
-
-          <p>
-            Please wait while project data
-            is loading.
-          </p>
-
-        </div>
-
-      </div>
-    );
+  async function saveRemark(workId){
+    if(!allowRemark)return;
+    const entry=draftRef.current.get(workId);
+    if(!entry||entry.saving)return;
+    const value=entry.value;
+    entry.saving=true;
+    entry.state="saving";
+    setDrafts(old=>({...old,[workId]:{...entry}}));
+    try{
+      await updateRemark(workId,value);
+      const next=draftRef.current.get(workId);
+      if(!next)return;
+      next.saving=false;
+      if(next.value!==value){
+        next.state="dirty";
+        setDrafts(old=>({...old,[workId]:{...next}}));
+        await retryRef.current?.(workId);
+      }else{
+        draftRef.current.delete(workId);
+        setDrafts(old=>({...old,[workId]:{value,state:"saved",original:next.original}}));
+      }
+    }catch(e){
+      const next=draftRef.current.get(workId);
+      if(next){next.saving=false;next.state="error";setDrafts(old=>({...old,[workId]:{...next}}));}
+      setError(e?.message||"Remark could not be saved. Retry before leaving.");
+    }
   }
-
-  // =====================================================
-  // WORK STATISTICS
-  // =====================================================
-
-  const totalWorks =
-    works.length;
-
-  const completedWorks =
-    works.filter(
-      (work) =>
-        work.checked === true
-    ).length;
-
-  const pendingWorks =
-    totalWorks -
-    completedWorks;
-
-  const completionPercentage =
-    totalWorks > 0
-      ? Math.round(
-          (completedWorks /
-            totalWorks) *
-            100
-        )
-      : 0;
-
-  // =====================================================
-  // PROJECT SECTIONS
-  // =====================================================
-
-  const sections = [
-    {
-      title: "Final Die Design Data",
-      icon: "📋",
-    },
-
-    {
-      title: "Mould Base Data",
-      icon: "🧱",
-    },
-
-    {
-      title: "BOM",
-      icon: "📦",
-    },
-
-    {
-      title: "Cylinders",
-      icon: "⚙️",
-    },
-
-    {
-      title: "2D DWG",
-      icon: "📐",
-    },
-
-    {
-      title: "Core Pins",
-      icon: "📍",
-    },
-
-    {
-      title: "P20 Parts",
-      icon: "🛠️",
-    },
-
-    {
-      title: "H13 Parts",
-      icon: "🔩",
-    },
-
-    {
-      title: "Coupler Order",
-      icon: "🔗",
-    },
-
-    {
-      title: "Cooling Item",
-      icon: "❄️",
-    },
-
-    {
-      title: "Ejector Pins",
-      icon: "📌",
-    },
-
-    {
-      title: "Allen Bolts",
-      icon: "🔩",
-    },
-
-    {
-      title: "Electrodes",
-      icon: "⚡",
-    },
-
-    {
-      title: "Wirecut Data",
-      icon: "✂️",
-    },
-
-    {
-      title: "Name Plates",
-      icon: "🏷️",
-    },
-
-    {
-      title: "Notes",
-      icon: "📝",
-    },
-  ];
-
-  // =====================================================
-  // GET SECTION WORKS
-  // =====================================================
-
-  const getSectionWorks =
-    (section) => {
-
-      return works.filter(
-        (item) =>
-          item.section === section
-      );
-
-    };
-
-  // =====================================================
-  // ADD WORK
-  // =====================================================
-
-  const handleSaveWork =
-    async (work) => {
-
-      try {
-
-        await addWork({
-          projectId: project.id,
-
-          section:
-            work.section,
-
-          title:
-            work.title,
-
-          description:
-            work.description,
-        });
-
-        setShowAddWork(false);
-
-        setSelectedSection("");
-
-      } catch (error) {
-
-        console.error(
-          "Failed to add work:",
-          error
-        );
-
-      }
-
-    };
-
-  // =====================================================
-  // UPDATE WORK
-  // =====================================================
-
-  const handleUpdateWork =
-    async (
-      workId,
-      data
-    ) => {
-
-      try {
-
-        await updateWork(
-          workId,
-          data
-        );
-
-        setSelectedWork(null);
-
-      } catch (error) {
-
-        console.error(
-          "Failed to update work:",
-          error
-        );
-
-      }
-
-    };
-
-  // =====================================================
-  // UPDATE REMARK
-  // =====================================================
-
-  const handleUpdateRemark =
-    async (
-      workId,
-      remark
-    ) => {
-
-      try {
-
-        await updateRemark(
-          workId,
-          remark
-        );
-
-      } catch (error) {
-
-        console.error(
-          "Failed to update remark:",
-          error
-        );
-
-      }
-
-    };
-
-  // =====================================================
-  // DELETE WORK
-  // =====================================================
-
-  const handleDeleteWork =
-    async (workId) => {
-
-      try {
-
-        await deleteWork(
-          workId
-        );
-
-      } catch (error) {
-
-        console.error(
-          "Failed to delete work:",
-          error
-        );
-
-      }
-
-    };
-
-  // =====================================================
-  // RENDER
-  // =====================================================
-
-  return (
-
-    <div className="project-sheet-layout">
-
-      {/* =================================================
-          SIDEBAR
-      ================================================= */}
-
-      <Sidebar />
-
-
-      {/* =================================================
-          MAIN CONTENT
-      ================================================= */}
-
-      <div className="project-sheet-main">
-
-        {/* =================================================
-            NAVBAR
-        ================================================= */}
-
-        <Navbar />
-
-
-        {/* =================================================
-            HEADER
-        ================================================= */}
-
-        <div className="sheet-header">
-
-          <button
-            type="button"
-            className="back-btn"
-            onClick={() =>
-              navigate("/projects")
-            }
-          >
-            ← Back
-          </button>
-
-
-          <div className="sheet-title">
-
-         
-
-            <h1>
-              Project Work Register
-            </h1>
-
-          
-
+  useEffect(()=>{retryRef.current=saveRemark});
+  // Save each edited remark after a short pause. Blur/Enter flush immediately.
+  useEffect(()=>{
+    const dirty=Object.keys(drafts).filter(key=>drafts[key].state==="dirty"&&!drafts[key].saving);
+    if(!dirty.length||!allowRemark)return;
+    const timer=setTimeout(()=>dirty.forEach(key=>retryRef.current?.(key)),600);
+    return ()=>clearTimeout(timer);
+  },[drafts,allowRemark]);
+
+  async function action(work,fn){
+    if(lock.current.has(work.id))return;
+    lock.current.add(work.id);
+    setPending(old=>({...old,[work.id]:true}));
+    setError("");
+    try{await fn();}catch(e){setError(e?.message||"Unable to update work.");}
+    finally{lock.current.delete(work.id);setPending(old=>({...old,[work.id]:false}));}
+  }
+  async function saveDialog(data){
+    if(modal.work){
+      await updateWork(modal.work.id,{title:data.title,description:data.description});
+    }else{
+      await addWork({...data,projectId:project.id,isCustom:true});
+      setSection(data.section);setStatus("All");setSearch("");
+    }
+    setModal(null);
+  }
+  function onRemarkKey(e,work){
+    if(e.key!=="Enter")return;
+    e.preventDefault();
+    saveRemark(work.id);
+    const fields=[...(tableRef.current?.querySelectorAll("input[data-remark]:not([readonly])")||[])];
+    const next=fields[fields.indexOf(e.currentTarget)+1];
+    if(next){next.focus();next.select();}else e.currentTarget.blur();
+  }
+  function back(){
+    if(draftRef.current.size){setError("Please wait for remarks to save, or retry failed remarks before leaving.");return;}
+    navigate("/projects");
+  }
+  const selectSection=name=>{setSection(name);setSearch("");};
+  const label=(name,value)=> <div><small>{name}</small><strong>{value||"—"}</strong></div>;
+
+  return <div className="wr-shell">
+    <div className={"wr-side"+(menu?" wr-open":"")}><Sidebar/></div>
+    {menu&&<button className="wr-scrim" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
+    <main className="wr-main">
+      <div className="wr-nav"><button className="wr-menu wr-button" onClick={()=>setMenu(v=>!v)} aria-label="Open navigation"><FiMenu/></button><Navbar/></div>
+      <div className="wr-content">
+        <div className="wr-heading"><button className="wr-button" onClick={back}><FiArrowLeft/> Projects</button><h1>Project Work Register</h1></div>
+        {!project||!allowed ? <div className="wr-empty">{!projectsReady&&allowed?"Loading project…":projectsError||"Project unavailable or no longer assigned."}</div> : <>
+          <section className="wr-project">
+            <div className="wr-project-name"><span className="wr-project-icon"><FiFolder size={25}/></span><div><small>WO {project.projectId??"—"}</small><h2>{project.name||"Untitled project"}</h2></div></div>
+            {label("Customer",project.client)}
+            {label("Start date",project.start)}
+            {label("Delivery date",project.end)}
+            <span className="wr-status" data-status={String(project.status||"Pending").toLowerCase()}>{project.status||"Pending"}</span>
+          </section>
+          <div className="wr-metrics">
+            {[["Total works",works.length,FiList,"All"],["Completed",done,FiCheckCircle,"Completed"],["Pending",works.length-done,FiClock,"Pending"]].map(([name,value,Icon,filter])=><button key={name} className="wr-metric" data-tone={filter} aria-pressed={status===filter} onClick={()=>{setStatus(filter);setSection("");setSearch("");}}><span className="wr-metric-icon"><Icon/></span><div><small>{name}</small><strong>{ready?value:"—"}</strong></div></button>)}
+            <div className="wr-metric wr-progress-card"><div><small>Overall progress</small><strong>{ready?progress+"%":"—"}</strong></div><div className="wr-bar" role="progressbar" aria-label="Project progress" aria-valuenow={progress}><i style={{width:progress+"%"}}/></div></div>
           </div>
-
-        </div>
-
-
-        {/* =================================================
-            PROJECT INFORMATION
-        ================================================= */}
-
-        <div className="project-info-card">
-
-          {/* PROJECT */}
-
-          <div className="info-box">
-
-            <span>
-              Project
-            </span>
-
-            <h3>
-              {project.name}
-            </h3>
-
-          </div>
-
-
-          {/* CUSTOMER */}
-
-          <div className="info-box">
-
-            <span>
-              Customer
-            </span>
-
-            <h3>
-              {project.client}
-            </h3>
-
-          </div>
-
-
-          {/* STATUS */}
-
-          <div className="info-box">
-
-            <span>
-              Status
-            </span>
-
-            <h3
-              className={`status ${
-                String(
-                  project.status ||
-                    ""
-                ).toLowerCase()
-              }`}
-            >
-              {project.status}
-            </h3>
-
-          </div>
-
-
-          {/* START DATE */}
-
-          <div className="info-box">
-
-            <span>
-              Start Date
-            </span>
-
-            <h3>
-              {project.start}
-            </h3>
-
-          </div>
-
-
-          {/* DELIVERY DATE */}
-
-          <div className="info-box">
-
-            <span>
-              Delivery Date
-            </span>
-
-            <h3>
-              {project.end}
-            </h3>
-
-          </div>
-
-        </div>
-
-
-        {/* =================================================
-            WORK STATISTICS
-            PROJECT WORKS HEADER REMOVED
-        ================================================= */}
-
-        <div className="work-statistics">
-
-          {/* TOTAL */}
-
-          <div className="work-stat-card total">
-
-            <div className="work-stat-icon">
-              📋
-            </div>
-
-            <div className="work-stat-content">
-
-              <span>
-                Total Works
-              </span>
-
-              <strong>
-                {totalWorks}
-              </strong>
-
-              <small>
-                All project activities
-              </small>
-
-            </div>
-
-          </div>
-
-
-          {/* PENDING */}
-
-          <div className="work-stat-card pending">
-
-            <div className="work-stat-icon">
-              ⏳
-            </div>
-
-            <div className="work-stat-content">
-
-              <span>
-                Pending Works
-              </span>
-
-              <strong>
-                {pendingWorks}
-              </strong>
-
-              <small>
-                Work remaining
-              </small>
-
-            </div>
-
-          </div>
-
-
-          {/* COMPLETED */}
-
-          <div className="work-stat-card completed">
-
-            <div className="work-stat-icon">
-              ✓
-            </div>
-
-            <div className="work-stat-content">
-
-              <span>
-                Completed Works
-              </span>
-
-              <strong>
-                {completedWorks}
-              </strong>
-
-              <small>
-                Successfully finished
-              </small>
-
-            </div>
-
-          </div>
-
-
-          {/* OVERALL PROGRESS */}
-
-          <div className="work-stat-card progress">
-
-            <div className="work-stat-icon">
-              📈
-            </div>
-
-            <div className="work-stat-content">
-
-              <span>
-                Overall Progress
-              </span>
-
-              <strong>
-                {completionPercentage}%
-              </strong>
-
-              <div className="overall-progress">
-
-                <div
-                  className="overall-progress-fill"
-                  style={{
-                    width:
-                      `${completionPercentage}%`,
-                  }}
-                />
-
+          {(error||worksError)&&<div className="wr-error" role="alert">{error||worksError}{error&&<button className="wr-button" onClick={()=>{setError("");for(const [key,entry] of draftRef.current)if(entry.state==="error")saveRemark(key);}}>Retry remarks / dismiss</button>}</div>}
+          {!ready?<div className="wr-empty" role="status">Loading project works…</div>:<div className="wr-workspace">
+            <aside className="wr-sections"><div className="wr-section-header"><h2>Sections</h2><small>{groups.length}</small></div>
+              <div className="wr-section-list">
+                <button aria-pressed={!section} onClick={()=>selectSection("")}><FiGrid/><span>All works</span><small>{done}/{works.length}</small></button>
+                {groups.map(g=><button key={g.name} aria-pressed={section===g.name} onClick={()=>selectSection(g.name)} title={g.name}><FiFolder/><span>{g.name}</span><small className={g.total&&g.done===g.total?"wr-count-done":""}>{g.done}/{g.total}</small></button>)}
               </div>
-
-            </div>
-
-          </div>
-
-        </div>
-
-
-        {/* =================================================
-            PROJECT SECTIONS
-        ================================================= */}
-
-        <div className="project-sections">
-
-          {sections.map(
-            (section) => (
-
-              <SectionCard
-                key={
-                  section.title
-                }
-
-                title={
-                  section.title
-                }
-
-                icon={
-                  section.icon
-                }
-
-                works={
-                  getSectionWorks(
-                    section.title
-                  )
-                }
-
-                onToggle={
-                  toggleWork
-                }
-
-                onEdit={
-                  setSelectedWork
-                }
-
-                onDelete={
-                  handleDeleteWork
-                }
-
-                onAddWork={() => {
-
-                  setSelectedSection(
-                    section.title
-                  );
-
-                  setShowAddWork(
-                    true
-                  );
-
-                }}
-
-                onUpdateRemark={
-                  handleUpdateRemark
-                }
-              />
-
-            )
-          )}
-
-        </div>
-
-
-        {/* =================================================
-            ADD WORK POPUP
-        ================================================= */}
-
-        {can(currentUser,"work","add") && showAddWork && (
-
-          <AddWork
-
-            defaultSection={
-              selectedSection
-            }
-
-            onClose={() => {
-
-              setShowAddWork(
-                false
-              );
-
-              setSelectedSection(
-                ""
-              );
-
-            }}
-
-            onSave={
-              handleSaveWork
-            }
-
-          />
-
-        )}
-
-
-        {/* =================================================
-            EDIT WORK POPUP
-        ================================================= */}
-
-        {can(currentUser,"work","edit") && selectedWork && (
-
-          <EditWork
-
-            work={
-              selectedWork
-            }
-
-            onClose={() =>
-              setSelectedWork(
-                null
-              )
-            }
-
-            onUpdate={
-              handleUpdateWork
-            }
-
-          />
-
-        )}
-
+            </aside>
+            <section className="wr-register">
+              <header className="wr-register-header">
+                <div className="wr-register-title"><div><h2>{section||"All works"}</h2><small>{sectionDone} of {sectionTotal} completed</small></div>{allow("add")&&<button className="wr-primary" onClick={()=>setModal({section})}><FiPlus/> Add work</button>}</div>
+                <div className="wr-toolbar">
+                  <label className="wr-search"><FiSearch/><input aria-label="Search works" placeholder={section?"Search this section…":"Search all works…"} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button aria-label="Clear search" onClick={()=>setSearch("")}><FiX/></button>}</label>
+                  <div className="wr-filters" aria-label="Work status">{["All","Pending","Completed"].map(s=><button key={s} aria-pressed={status===s} onClick={()=>setStatus(s)}>{s}</button>)}</div>
+                </div>
+              </header>
+              <div className="wr-scroll" ref={tableRef}>
+                <table className="wr-table"><thead><tr><th scope="col" className="wr-check-col">Done</th><th scope="col">Work name</th><th scope="col">Status</th><th scope="col">Remark</th>{(allow("edit")||allow("delete"))&&<th scope="col">Actions</th>}</tr></thead>
+                  <tbody>{rows.map(work=>{
+                    const draft=drafts[work.id];
+                    const remark=draft&&draft.state!=="saved"?draft.value:work.remark||"";
+                    return <tr key={work.id} data-done={completed(work)}>
+                      <td className="wr-check-col"><input type="checkbox" aria-label={"Complete "+work.title} checked={completed(work)} disabled={!allow("toggle")||pending[work.id]} onChange={()=>action(work,()=>toggleWork(work))}/></td>
+                      <td><strong>{work.title}</strong>{!section&&<small>{work.section||"Other"}</small>}{work.description&&<small>{work.description}</small>}</td>
+                      <td><span className="wr-status" data-status={completed(work)?"completed":String(work.status||"Pending").toLowerCase()}>{completed(work)?"Completed":work.status==="Running"?"Running":"Pending"}</span></td>
+                      <td className="wr-remark"><div><input data-remark type="text" aria-label={"Remark for "+work.title} placeholder="Enter remark…" value={remark} readOnly={!allowRemark} onChange={e=>changeRemark(work,e.target.value)} onBlur={()=>saveRemark(work.id)} onKeyDown={e=>onRemarkKey(e,work)}/>{draft?.state==="error"?<button className="wr-retry" onClick={()=>saveRemark(work.id)}>Retry</button>:draft?.state==="dirty"||draft?.state==="saving"?<small className="wr-saving">{draft.state==="saving"?"Saving…":"Unsaved"}</small>:draft?.state==="saved"?<FiCheckCircle className="wr-saved" aria-label="Saved"/>:null}</div></td>
+                      {(allow("edit")||allow("delete"))&&<td><div className="wr-actions">{allow("edit")&&<button aria-label={"Edit "+work.title} title="Edit work" onClick={()=>setModal({work})}><FiEdit2/></button>}{allow("delete")&&<button className="wr-delete" aria-label={"Delete "+work.title} title="Delete work" disabled={pending[work.id]||draft?.state==="saving"||draft?.state==="dirty"||draft?.state==="error"} onClick={()=>action(work,()=>deleteWork(work.id))}><FiTrash2/></button>}</div></td>}
+                    </tr>
+                  })}
+                  </tbody>
+                </table>
+                {!rows.length&&<div className="wr-empty">No matching works.{(search||status!=="All")&&<button className="wr-button" onClick={()=>{setStatus("All");setSearch("")}}>Clear filters</button>}</div>}
+              </div>
+              <footer className="wr-register-footer"><span>{rows.length} of {sectionTotal} works</span>{allowRemark&&<span>Remarks auto-save · Enter moves to next remark</span>}</footer>
+            </section>
+          </div>}
+        </>}
       </div>
-
-    </div>
-
-  );
+    </main>
+    {modal&&project&&allowed&&(modal.work?allow("edit"):allow("add"))&&<WorkDialog work={modal.work} section={modal.section} sections={groups.map(g=>g.name)} onClose={()=>setModal(null)} onSave={saveDialog}/>}
+  </div>
 }
-
-export default ProjectSheet;

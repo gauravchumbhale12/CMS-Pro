@@ -12,7 +12,6 @@ import {
 import {
   collection,
   addDoc,
-  deleteDoc,
   getDocs,
   where,
   doc,
@@ -149,6 +148,8 @@ const DEFAULT_PROJECT_WORKS = {
   const workKey = (section, title) =>
     JSON.stringify([section, title].map(v => String(v ?? "").trim().toLowerCase()));
 
+  // Deleted documents stay in Firestore as tombstones. The initializer
+  // deliberately reads them too, so a deleted default slot stays occupied.
   const ensureDefaultWorks = async projectId => {
     if (projectId == null || !String(projectId).trim()) return;
 
@@ -202,15 +203,20 @@ export function ProjectWorkProvider({ children }) {
   useEffect(() => {
     const ids = JSON.parse(scope);
     const parts = new Map();
+    const errors = new Map();
+    const publish = () => setFeed({scope, rows:[...parts.values()].flat().sort((a,b)=>a.createdAt-b.createdAt), ready:parts.size + errors.size === Math.ceil(ids.length/10), error:errors.size ? "Some project works could not be loaded." : ""});
     const stops = [];
     for (let i=0; i<ids.length; i+=10) {
       const q = query(collection(db,"projectWorks"),where("projectId","in",ids.slice(i,i+10)));
       stops.push(onSnapshot(q, snap => {
-        parts.set(i,snap.docs.map(item=>({...item.data(),id:item.id})));
-        setFeed({scope, rows:[...parts.values()].flat().sort((a,b)=>a.createdAt-b.createdAt)});
+        // Exclude tombstones from every active work consumer (sheet, reports, dashboard).
+        parts.set(i,snap.docs.map(item=>({...item.data(),id:item.id})).filter(row=>row.deleted !== true));
+        errors.delete(i);
+        publish();
       }, err => {
         parts.delete(i);
-        setFeed({scope,rows:[...parts.values()].flat()});
+        errors.set(i,err);
+        publish();
         console.error("Could not load assigned work",err);
       }));
     }
@@ -249,6 +255,8 @@ export function ProjectWorkProvider({ children }) {
         section: work.section,
 
         title: work.title,
+
+        description: work.description || "",
 
         status: "Pending",
 
@@ -400,32 +408,31 @@ export function ProjectWorkProvider({ children }) {
      DELETE WORK
   =================================================== */
 
-  const deleteWork = async (
-    id
-  ) => {
+  const deleteWork = async (id) => {
     checkWork(id,"delete");
+    if (!id) return;
 
-    if (!id) {
-      return;
+    const row = works.find(work => work.id === id);
+    if (!row || !canUse(row.projectId)) {
+      throw Error("This work is no longer available.");
     }
 
-    const confirmed =
-      window.confirm(
-        "Delete Work?"
-      );
+    if (!window.confirm("Delete this work from the project? It will not return after refresh.")) return;
 
-    if (!confirmed) {
-      return;
-    }
-
-    await deleteDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      )
-    );
-
+    // Never remove the document that identifies a default work slot.
+    // Retaining it also preserves legacy templateWorkId mappings and
+    // prevents a deleted custom work from being shown in active totals.
+    const ref = doc(db, "projectWorks", id);
+    await runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) throw Error("This work is no longer available.");
+      const live = snapshot.data();
+      if (String(live.projectId) !== String(row.projectId)) {
+        throw Error("This work is no longer available.");
+      }
+      if (live.deleted === true) return;
+      tx.update(ref, { deleted: true, deletedAt: Date.now() });
+    });
   };
 
 
@@ -507,6 +514,8 @@ export function ProjectWorkProvider({ children }) {
       value={{
 
         works,
+        worksReady: scope === "[]" || (feed?.scope === scope && feed.ready === true),
+        worksError: feed?.scope === scope ? feed.error : "",
 
         addWork,
 

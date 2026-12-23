@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { FiFolder, FiActivity, FiClock, FiCheckCircle, FiArrowUpRight,
-  FiChevronLeft, FiChevronRight, FiSearch, FiMenu, FiX } from "react-icons/fi";
+  FiChevronLeft, FiChevronRight, FiSearch } from "react-icons/fi";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import Navbar from "../../components/Navbar/Navbar";
 import { useAuth } from "../../context/AuthContext";
@@ -87,7 +87,7 @@ function Overview({user,projects,works,admins}){
   const master=user.role==="Super Admin";
   return <div className="os-body">
     <div className="os-heading">
-      <div><small>OM SAI &nbsp; / &nbsp; {master?"ALL PROJECTS":"MY PROJECTS"}</small><h1>Dashboard</h1></div>
+      <div><small>{master?"ALL PROJECTS":"MY PROJECTS"}</small><h1>Dashboard</h1></div>
     </div>
     <div className="os-cards">
       {states.map((s,i)=>{
@@ -135,15 +135,11 @@ export default function Dashboard(){
   const {projects,projectsReady,projectsError}=useProject();
   const {works}=useProjectWork();
   const {admins}=useAdmin();
-  const menu=useRef(null);
   if(!can(currentUser,"dashboard"))return null;
   return <div className="os-dashboard">
     <div className="os-sidebar"><Sidebar/></div>
-    <dialog ref={menu} aria-label="Navigation" onClick={e=>{if(e.target===e.currentTarget)menu.current.close()}}>
-      <Sidebar/><button aria-label="Close menu" onClick={()=>menu.current.close()}><FiX/></button>
-    </dialog>
     <main>
-      <div className="os-nav"><button aria-label="Open menu" onClick={()=>menu.current.showModal()}><FiMenu/></button><Navbar/></div>
+      <div className="os-nav"><Navbar/></div>
       {projectsError||!projectsReady?<p role="status">{projectsError||"Loading projects…"}</p>:
         <Overview key={currentUser.id} user={currentUser} projects={can(currentUser,"projects")?projects:[]} works={works} admins={admins}/>}
     </main>

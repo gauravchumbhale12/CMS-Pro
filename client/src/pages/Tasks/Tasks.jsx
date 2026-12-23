@@ -7,9 +7,7 @@ function Tasks() {
     <div style={{ display: "flex" }}>
       <Sidebar />
 
-      <div
-        style={{
-          marginLeft: "260px",
+      <div className="cms-page-content" style={{marginLeft: "260px",
           width: "100%",
           background: "#0f172a",
           minHeight: "100vh",

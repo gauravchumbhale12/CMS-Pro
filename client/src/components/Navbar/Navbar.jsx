@@ -1,9 +1,10 @@
 import "./Navbar.css";
-import { FiBell, FiCamera, FiClock, FiLogOut, FiUser, FiX } from "react-icons/fi";
+import { FiBell, FiCamera, FiClock, FiLogOut, FiMenu, FiUser, FiX } from "react-icons/fi";
 import { useEffect, useRef, useState } from "react";
 import { useNotification } from "../../context/NotificationContext";
 import { useAuth } from "../../context/AuthContext";
 import { useAdmin } from "../../context/AdminContext";
+import Sidebar from "../Sidebar/Sidebar";
 import { useNavigate } from "react-router-dom";
 
 export default function Navbar() {
@@ -13,6 +14,8 @@ export default function Navbar() {
   const fileInputRef = useRef(null);
   const notificationRef = useRef(null);
   const bellRef = useRef(null);
+  const menuRef = useRef(null);
+  const menuButton = useRef(null);
   const { notifications } = useNotification();
   const { currentUser, logout, refreshCurrentUser } = useAuth();
   const { updateProfilePhoto } = useAdmin();
@@ -82,6 +85,15 @@ export default function Navbar() {
   });
 
   return <header className="navbar cms-navbar">
+    <button ref={menuButton} type="button" className="cms-mobile-menu" aria-label="Open navigation" onClick={()=>menuRef.current?.showModal()}><FiMenu/></button>
+    <dialog ref={menuRef} className="cms-mobile-drawer" aria-label="Navigation"
+      onClick={e=>{if(e.target===e.currentTarget||e.target.closest("a[href]"))menuRef.current?.close()}}
+      onClose={()=>menuButton.current?.focus()}>
+      <div className="cms-drawer-body">
+        <button type="button" className="cms-drawer-close" aria-label="Close navigation" onClick={()=>menuRef.current?.close()}><FiX/></button>
+        <Sidebar/>
+      </div>
+    </dialog>
     <div className="live-clock">
       <span className="cms-clock-icon" aria-hidden="true"><FiClock/></span>
       <div className="cms-clock-text">
@@ -128,7 +140,7 @@ export default function Navbar() {
             )}</div>}
         </section>}
       </div>
-      <button className="logout-btn" type="button" onClick={handleLogout}>
+      <button className="logout-btn" type="button" aria-label="Logout" onClick={handleLogout}>
         <FiLogOut aria-hidden="true"/><span>Logout</span>
       </button>
     </div>

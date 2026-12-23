@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {useNavigate,useParams} from "react-router-dom";
-import {FiArrowLeft,FiCheckCircle,FiClock,FiFolder,FiGrid,FiList,FiMenu,FiPlus,FiSearch,FiEdit2,FiTrash2,FiX} from "react-icons/fi";
+import {FiArrowLeft,FiCheckCircle,FiClock,FiFolder,FiGrid,FiList,FiPlus,FiSearch,FiEdit2,FiTrash2,FiX} from "react-icons/fi";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import Navbar from "../../components/Navbar/Navbar";
 import {useProject} from "../../context/ProjectContext";
@@ -31,7 +31,6 @@ function Register({id}){
   const [seed,setSeed]=useState("loading");
   const [pending,setPending]=useState({});
   const [drafts,setDrafts]=useState({});
-  const [menu,setMenu]=useState(false);
   const draftRef=useRef(new Map());
   const lock=useRef(new Set());
   const tableRef=useRef(null);
@@ -136,10 +135,9 @@ function Register({id}){
   const label=(name,value)=> <div><small>{name}</small><strong>{value||"—"}</strong></div>;
 
   return <div className="wr-shell">
-    <div className={"wr-side"+(menu?" wr-open":"")}><Sidebar/></div>
-    {menu&&<button className="wr-scrim" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
+    <div className="wr-side"><Sidebar/></div>
     <main className="wr-main">
-      <div className="wr-nav"><button className="wr-menu wr-button" onClick={()=>setMenu(v=>!v)} aria-label="Open navigation"><FiMenu/></button><Navbar/></div>
+      <div className="wr-nav"><Navbar/></div>
       <div className="wr-content">
         <div className="wr-heading"><button className="wr-button" onClick={back}><FiArrowLeft/> Projects</button><h1>Project Work Register</h1></div>
         {!project||!allowed ? <div className="wr-empty">{!projectsReady&&allowed?"Loading project…":projectsError||"Project unavailable or no longer assigned."}</div> : <>

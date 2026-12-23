@@ -4,6 +4,7 @@ import { isSuper, ownerName } from "../../assignment/assignment";
 import "../../assignment/assignment.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Navbar from "../../components/Navbar/Navbar";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import { useProject } from "../../context/ProjectContext";
 import { useProjectWork } from "../../context/ProjectWorkContext";
@@ -130,6 +131,7 @@ function ReportCenter() {
   }
   if (!master && !currentUser?.permissions?.reports) return <div className="rc-layout"><Sidebar/><main className="rc-page">Reports permission required.</main></div>;
   return <div className="rc-layout"><Sidebar/><main className="rc-page">
+    <div className="cms-report-mobile-nav"><Navbar/></div>
     <header className="rc-heading"><div><h1>Reports Center</h1><p>{COMPANY}</p></div><span className="rc-live">● Live project data</span></header>
     <nav className="rc-tabs" aria-label="Report selection">{choices.map(([id,label])=><button key={id} className={report===id?"active":""} aria-pressed={report===id} onClick={()=>{setReport(id);reset();}}>{label}</button>)}</nav>
     <section className="rc-panel">

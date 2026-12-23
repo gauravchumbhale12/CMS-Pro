@@ -8,9 +8,7 @@ function Projects() {
 
       <Sidebar />
 
-      <div
-        style={{
-          marginLeft: "260px",
+      <div className="cms-page-content" style={{marginLeft: "260px",
           width: "100%",
           background: "var(--bg)",
           minHeight: "100vh",

@@ -1,0 +1,170 @@
+/* CMS Pro responsive layout. Desktop page data and actions are unchanged. */
+.cms-navbar .cms-mobile-menu,
+.cms-report-mobile-nav {display:none}
+.cms-navbar .cms-mobile-drawer {
+  color:#eef4ff;background:#131b2d;border:0;border-right:1px solid #344861;
+  padding:0;margin:0;position:fixed;inset:0 auto 0 0;
+  width:min(300px,88vw);max-width:88vw;height:100dvh;max-height:100dvh;
+  overflow:auto;overscroll-behavior:contain;box-shadow:10px 0 50px #0008;
+}
+.cms-navbar .cms-mobile-drawer::backdrop{background:#030916ba;backdrop-filter:blur(3px)}
+.cms-navbar .cms-drawer-body{position:relative;min-height:100%;padding-top:10px}
+.cms-navbar .cms-mobile-drawer .sidebar{position:static;width:100%;height:auto;min-height:0;border:0;overflow:visible}
+.cms-navbar .cms-mobile-drawer .sidebar-logo{padding:16px 12px 12px}
+.cms-navbar .cms-mobile-drawer .sidebar-logo img{width:65px;height:auto}
+.cms-navbar .cms-mobile-drawer .menu{min-height:54px}
+.cms-navbar .cms-drawer-close,.cms-navbar .cms-mobile-menu{
+  align-items:center;justify-content:center;background:#20334d;color:#d8e8ff;
+  border:1px solid #36506f;border-radius:9px;cursor:pointer;flex:none;
+  width:42px;height:42px;font-size:21px;padding:0;margin:0;
+}
+.cms-navbar .cms-drawer-close{display:flex;position:absolute;right:10px;top:10px;z-index:2;width:36px;height:36px}
+@media screen and (max-width:1050px){
+  /* One shared menu in the navbar. Keep desktop sidebar out of the mobile layout. */
+  body #root :is(.cms-page-content,.rc-page,.wr-shell .wr-main,.os-dashboard main){
+    margin-left:0!important;width:100%!important;min-width:0;max-width:100%;padding:clamp(12px,2vw,20px)!important;
+  }
+  body #root :has(>.cms-page-content)>.sidebar,
+  body #root .rc-layout>.sidebar,
+  body #root .os-dashboard .os-sidebar,
+  body #root .wr-shell .wr-side{display:none}
+  body #root .cms-navbar .cms-mobile-menu{display:flex}
+  body #root .cms-report-mobile-nav{display:block;margin-bottom:16px}
+  body #root .cms-navbar{flex:1;min-width:0;margin-bottom:18px}
+  body #root .os-nav .cms-navbar,body #root .wr-nav .cms-navbar,body #root .cms-report-mobile-nav .cms-navbar{margin:0}
+  body #root .cms-page-content :is(.report-box,.taskBox){min-width:0;max-width:100%;padding:16px;margin-top:18px;border-radius:14px}
+  body #root .cms-page-content :is(.toolbar,.taskToolbar,.admins-header){flex-wrap:wrap;gap:12px;margin-bottom:16px}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight,.admins-header>div){flex-wrap:wrap;min-width:0;width:100%;gap:10px!important}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight,.admins-header) :is(input,select){max-width:100%;min-width:0}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight) input{flex:1 1 200px}
+  body #root .cms-page-content .admins-header input{flex:1 1 180px}
+  body #root .cms-page-content .taskBox>table,body #root .cms-page-content .admin-table{display:block;max-width:100%;overflow-x:auto}
+  body #root .cms-page-content .taskBox>table :is(td,th),body #root .cms-page-content .admin-table :is(td,th){white-space:nowrap}
+  body #root .wr-shell .wr-workspace{grid-template-columns:minmax(0,1fr)}
+  body #root .wr-shell .wr-section-list{display:flex;overflow-x:auto;gap:6px;scrollbar-width:thin}
+  body #root .wr-shell .wr-section-list button{flex:none;width:auto;min-height:44px;white-space:nowrap}
+  body #root .wr-shell .wr-section-list button span{overflow-wrap:normal}
+  body #root .rc-page .rc-panel{min-width:0;max-width:100%}
+  body #root .rc-page .rc-scroll{max-width:100%;overflow:auto}
+  body #root .rc-page .rc-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:7px}
+  body #root .rc-page .rc-tabs button{flex:none;white-space:nowrap;min-height:44px}
+}
+@media screen and (max-width:740px){
+  body #root .cms-navbar{height:auto;min-height:62px;padding:9px 10px;gap:10px;flex-wrap:nowrap}
+  body #root .cms-navbar .live-clock{display:none}
+  body #root .cms-navbar .nav-right{width:auto;flex:1;margin-left:0;justify-content:flex-end;gap:8px}
+  body #root .cms-navbar .profile{margin:0 auto 0 0;min-width:0;gap:8px;padding:0;border:0}
+  body #root .cms-navbar .profile-image-box{width:40px;height:40px}
+  body #root .cms-navbar .profile-text{display:block;max-width:100px}
+  body #root .cms-navbar .profile-text h4{font-size:13px}
+  body #root .cms-navbar .profile-text p{font-size:11px}
+  body #root .cms-navbar .cms-bell{width:42px;height:42px}
+  body #root .cms-navbar .logout-btn{width:auto;min-width:42px;min-height:42px;padding:0 9px}
+  body #root .cms-navbar .notification-panel{position:fixed;top:80px;right:12px;width:min(330px,calc(100vw - 24px));z-index:999}
+  body #root .cms-page-content h1,body #root .cms-page-content .toolbar h2{font-size:23px!important;margin-block:0 12px!important}
+  body #root .cms-page-content .taskToolbar h2{font-size:19px}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight,.admins-header>div){display:flex;align-items:stretch}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight,.admins-header>div)>input{flex:1 1 100%;width:100%!important}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight) select{flex:1 1 100px;width:auto}
+  body #root .cms-page-content :is(.toolbar-right,.toolbarRight,.admins-header>div) button{min-height:44px;white-space:normal}
+  /* Mobile cards: all original cells and buttons are kept. */
+  body #root :is(.ap-scroll,.taskBox,.cms-page-content) :is(table,tbody){max-width:100%}
+  body #root :is(.ap-scroll table,.taskBox>table,.cms-page-content .admin-table,.wr-shell .wr-content .wr-table){
+    display:block;width:100%;min-width:0!important;max-width:100%;overflow:visible;border-radius:0;background:none;table-layout:auto;
+  }
+  body #root :is(.ap-scroll table,.taskBox>table,.cms-page-content .admin-table,.wr-shell .wr-table) thead{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  body #root :is(.ap-scroll table,.taskBox>table,.cms-page-content .admin-table,.wr-shell .wr-table) tbody{display:grid;gap:12px;min-width:0;width:100%}
+  body #root :is(.ap-scroll table,.taskBox>table,.cms-page-content .admin-table,.wr-shell .wr-table) tbody tr{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;
+    padding:14px;border:1px solid #30435f;border-radius:12px;background:#142136;min-width:0;transform:none!important
+  }
+  body #root :is(.ap-scroll table,.taskBox>table,.cms-page-content .admin-table,.wr-shell .wr-table) tbody tr td{
+    display:block;padding:0!important;border:0!important;min-width:0!important;width:auto;max-width:none;white-space:normal;
+    overflow-wrap:anywhere;text-align:left;font-size:13px;color:#eef4ff;background:none;
+  }
+  body #root :is(.ap-scroll table,.taskBox>table,.cms-page-content .admin-table) tbody td::before{
+    display:block;color:#a0b2ca;font-size:11px;font-weight:500;margin-bottom:4px;
+  }
+  body #root .ap-scroll td:nth-child(1)::before{content:"Work order"}
+  body #root .ap-scroll td:nth-child(2)::before{content:"Project"}
+  body #root .ap-scroll td:nth-child(3)::before{content:"Customer"}
+  body #root .ap-scroll td:nth-child(4)::before{content:"Assigned to"}
+  body #root .ap-scroll td:nth-child(5)::before{content:"Status"}
+  body #root .ap-scroll td:nth-child(6)::before{content:"Start date"}
+  body #root .ap-scroll td:nth-child(7)::before{content:"End date"}
+  body #root .taskBox td:nth-child(1)::before{content:"Work order"}
+  body #root .taskBox td:nth-child(2)::before{content:"Project"}
+  body #root .taskBox td:nth-child(3)::before{content:"Task"}
+  body #root .taskBox td:nth-child(4)::before{content:"Date"}
+  body #root .taskBox td:nth-child(5)::before{content:"Priority"}
+  body #root .taskBox td:nth-child(6)::before{content:"Status"}
+  body #root .admin-table td:nth-child(1)::before{content:"ID"}
+  body #root .admin-table td:nth-child(2)::before{content:"Name"}
+  body #root .admin-table td:nth-child(3)::before{content:"Email"}
+  body #root .admin-table td:nth-child(4)::before{content:"Role"}
+  body #root .admin-table td:nth-child(5)::before{content:"Status"}
+  body #root :is(.ap-scroll td:nth-child(8),.taskBox td:nth-child(7),.admin-table td:nth-child(6)){
+    grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid #293d58!important;padding-top:10px!important;
+  }
+  body #root :is(.ap-scroll,.taskBox,.admin-table) td button{max-width:100%;min-height:42px;margin:0!important;white-space:normal;overflow-wrap:anywhere}
+  body #root :is(.ap-scroll,.taskBox,.admin-table) td[colspan]{grid-column:1/-1;display:block;padding:16px!important;text-align:center}
+  body #root :is(.ap-scroll,.taskBox,.admin-table) td[colspan]::before{content:none}
+  body #root .wr-shell .wr-content{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:16px}
+  body #root .wr-shell .wr-heading h1{font-size:22px}
+  body #root .wr-shell .wr-project{gap:12px;padding:14px!important}
+  body #root .wr-shell .wr-project-name{flex-basis:100%}
+  body #root .wr-shell .wr-project>div:not(.wr-project-name){flex:1 1 95px;min-width:0}
+  body #root .wr-shell .wr-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  body #root .wr-shell .wr-metric{min-height:74px}
+  body #root .wr-shell .wr-metric strong{font-size:23px}
+  body #root .wr-shell .wr-workspace{gap:12px}
+  body #root .wr-shell .wr-toolbar{align-items:stretch}
+  body #root .wr-shell .wr-search{flex:1 1 100%;max-width:none}
+  body #root .wr-shell .wr-filters{width:100%}
+  body #root .wr-shell .wr-filters button{flex:1;min-height:42px}
+  body #root .wr-shell .wr-scroll{max-height:none;overflow:visible;padding:10px}
+  body #root .wr-shell .wr-table tbody tr{grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:12px}
+  body #root .wr-shell .wr-table .wr-check-col{align-self:center}
+  body #root .wr-shell .wr-table input[type=checkbox]{width:23px;height:23px}
+  body #root .wr-shell .wr-table td:nth-child(3){align-self:start;text-align:right}
+  body #root .wr-shell .wr-table td:nth-child(4){grid-column:1/-1}
+  body #root .wr-shell .wr-table td:nth-child(5){grid-column:1/-1}
+  body #root .wr-shell .wr-actions{justify-content:flex-end}
+  body #root .wr-shell .wr-actions button{width:42px;height:42px}
+  body #root .wr-shell .wr-remark input{min-height:42px}
+  body #root .rc-page .rc-heading h1{font-size:25px}
+  body #root .rc-page .rc-panel{padding:12px}
+  body #root .rc-page .rc-filters>*{width:100%;min-width:0;flex:1 1 100%}
+  body #root .rc-page .rc-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
+  body #root .rc-page .rc-actions{flex-wrap:wrap}
+  body #root .rc-page .rc-actions button{min-height:42px}
+  body #root .rc-page .rc-scroll .rc-table{display:table;overflow:visible;min-width:850px}
+  body #root .rc-page .rc-scroll::before{content:"Swipe to view all columns";display:block;position:sticky;left:0;padding:9px 10px;font-size:11px;color:#a0b2ca;background:#101a2c}
+  body #root .cms-page-content .settings-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto}
+  body #root .cms-page-content .settings-tabs button{flex:none;min-height:44px;white-space:nowrap}
+  body #root .cms-page-content .setting-card{padding:16px;min-width:0;max-width:100%}
+  body #root .cms-page-content .switch-row{gap:12px;flex-wrap:wrap}
+  body #root .cms-page-content .switch{flex:none}
+  body #root .popup{padding:12px}
+  body #root .popup .popupBox{width:100%;max-width:100%;max-height:90dvh;overflow-y:auto;grid-template-columns:minmax(0,1fr);gap:11px;padding:18px}
+  body #root .popup .popupBox :is(h2,textarea,.buttons){grid-column:1/-1}
+  body #root .popup .popupBox :is(input,textarea,select){min-width:0;width:100%;font-size:16px}
+  body #root dialog.cms-new,body #root dialog.ap-dialog{max-width:calc(100vw - 20px);max-height:92dvh;overflow:auto}
+  body #root :is(.cms-new,.ap-dialog) :is(input:not([type=checkbox]),textarea,select){font-size:16px}
+  body #root .pa-admin .pa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body #root .pa-admin .pa-scroll{max-width:100%;overflow:auto}
+  body #root .login-page{height:auto;min-height:100dvh;padding:14px}
+  body #root .login-card{width:100%;max-width:430px}
+  body #root .login-card input:not([type=checkbox]){font-size:16px}
+}
+@media screen and (max-width:420px){
+  body #root .cms-navbar .profile-text{display:none}
+  body #root .cms-navbar .logout-btn span{display:none}
+  body #root .wr-shell .wr-table tbody tr{grid-template-columns:30px minmax(0,1fr)}
+  body #root .wr-shell .wr-table td:nth-child(3){grid-column:2;justify-self:start;text-align:left}
+  body #root .wr-shell .wr-metric-icon{width:28px;height:28px;font-size:16px}
+  body #root .wr-shell .wr-metric{gap:6px!important;padding:10px!important}
+}
+@media print{.cms-report-mobile-nav,.cms-mobile-menu,.cms-mobile-drawer{display:none!important}}

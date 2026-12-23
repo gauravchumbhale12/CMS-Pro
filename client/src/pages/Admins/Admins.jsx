@@ -29,9 +29,7 @@ function Admins() {
     <div style={{ display: "flex" }}>
       <Sidebar />
 
-      <div
-        style={{
-          marginLeft: "260px",
+      <div className="cms-page-content" style={{marginLeft: "260px",
           width: "100%",
           background: "#020617",
           minHeight: "100vh",

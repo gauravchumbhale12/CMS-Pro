@@ -39,11 +39,15 @@ function AddProject({ onAdd, project, onClose }) {
     if (saving) return;
     const form = event.currentTarget;
     const data = new FormData(form);
-    const name = data.get("name").trim();
-    const client = data.get("client").trim();
+    // These business inputs are intentionally unnamed. Chrome should not
+    // associate them with saved generic name/client/id form history.
+    const field = key => form.querySelector(`[data-cms-field="${key}"]`);
+    const name = field("name").value.trim();
+    const client = field("client").value.trim();
+    const workOrder = field("id").value.trim();
     if (!name || !client) {
       setError("Enter a project name and a customer name.");
-      form.elements.namedItem(!name ? "name" : "client").focus();
+      field(!name ? "name" : "client").focus();
       return;
     }
     if (data.get("end") < data.get("start")) {
@@ -59,7 +63,7 @@ function AddProject({ onAdd, project, onClose }) {
     setError("");
     try {
       const saved = await onAdd({
-        ...(edit?{id:project.id,projectId:data.get("id"),previousOwner:original}:{id:data.get("id")}),
+        ...(edit?{id:project.id,projectId:workOrder,previousOwner:original}:{id:workOrder}),
         name,
         client,
         status: data.get("status"),
@@ -95,7 +99,7 @@ function AddProject({ onAdd, project, onClose }) {
         <dialog ref={dialog} className="cms-new" aria-labelledby={edit?"cms-edit-title":"cms-new-title"}
           onCancel={e => { e.preventDefault();close(); }}
           onClick={e => { if (e.target === e.currentTarget) close(); }}>
-          <form onSubmit={submit} onInput={() => setError("")}>
+          <form autoComplete="off" onSubmit={submit} onInput={() => setError("")}>
             <header>
               <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
                 <rect x=".5" y=".5" width="47" height="47" rx="14" fill="#16366a" stroke="#375d9a"/>
@@ -108,13 +112,13 @@ function AddProject({ onAdd, project, onClose }) {
             </header>
             <fieldset disabled={saving}>
               <label>Work order no.
-                <input defaultValue={project?.projectId??""} name="id" type="text" inputMode="numeric" pattern="[0-9]+" title="Use digits only" placeholder="e.g. 11713" required/>
+                <input autoComplete="off" defaultValue={project?.projectId??""} data-cms-field="id" type="text" inputMode="numeric" pattern="[0-9]+" title="Use digits only" placeholder="e.g. 11713" required/>
               </label>
               <label>Customer
-                <input defaultValue={project?.client??""} name="client" placeholder="Customer name" required/>
+                <input autoComplete="off" defaultValue={project?.client??""} data-cms-field="client" placeholder="Customer name" required/>
               </label>
               <label className="cn-wide">Project name
-                <input defaultValue={project?.name??""} name="name" placeholder="Enter project name" required/>
+                <input autoComplete="off" defaultValue={project?.name??""} data-cms-field="name" placeholder="Enter project name" required/>
               </label>
               <label className="cn-wide">Assign To
                 <select disabled={!assign && !(edit&&original&&remove)} name="assignedTo" value={owner} onChange={e => setOwner(e.target.value)}>

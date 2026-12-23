@@ -24,7 +24,8 @@ function AddTask({ onAdd, projects }) {
   const [task, setTask] = useState(createTask);
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { value } = e.target;
+    const name = e.target.dataset.taskField || e.target.name;
 
     if (name === "projectId") {
       const selectedProject = projects.find(
@@ -134,9 +135,9 @@ function AddTask({ onAdd, projects }) {
               ))}
             </select>
 
-            <input
+            <input autoComplete="off"
               type="text"
-              name="name"
+              data-task-field="name"
               placeholder="Task Name"
               value={task.name}
               onChange={handleChange}
@@ -169,8 +170,8 @@ function AddTask({ onAdd, projects }) {
               <option value="Completed">Completed</option>
             </select>
 
-            <textarea
-              name="description"
+            <textarea autoComplete="off"
+              data-task-field="description"
               placeholder="Description"
               value={task.description}
               onChange={handleChange}

@@ -26,7 +26,8 @@ function EditTask({
   if (!task) return null;
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { value } = e.target;
+    const name = e.target.dataset.taskField || e.target.name;
 
     // Project Name → Project ID
     if (name === "project") {
@@ -139,9 +140,9 @@ function EditTask({
 
         {/* Task Name */}
 
-        <input
+        <input autoComplete="off"
           type="text"
-          name="name"
+          data-task-field="name"
           value={editTask.name}
           onChange={handleChange}
         />
@@ -181,8 +182,8 @@ function EditTask({
 
         {/* Description */}
 
-        <textarea
-          name="description"
+        <textarea autoComplete="off"
+          data-task-field="description"
           value={editTask.description}
           onChange={handleChange}
         />

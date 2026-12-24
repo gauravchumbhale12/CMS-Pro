@@ -2,7 +2,7 @@ import { useState,useEffect,useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAdmin } from "../../context/AdminContext";
 import { normalize } from "../../rights";
-import AccessPanel from "./AccessPanel";
+import AccessPanel, { fixedNavigation } from "./AccessPanel";
 import "../Projects/NewProjectDialog.css";
 import "./AdminDialog.css";
 
@@ -27,7 +27,7 @@ export default function AdminDialog({admin,save,close}){
    if(admin && (!live || live.role!==admin.role || JSON.stringify(live.permissions)!==JSON.stringify(admin.permissions)))return setError("Access changed. Reopen this account.");
    setBusy(true);
    try{
-    await save({...live,name,email,password:password||live?.password,role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:p});
+    await save({...live,name,email,password:password||live?.password,role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:fixedNavigation(p)});
     close();
    }catch{setError("Could not save. Check your connection and try again.");setBusy(false)}
  }

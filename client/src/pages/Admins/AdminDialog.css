@@ -22,3 +22,16 @@ dialog.cms-new.pa-admin{width:min(830px,96vw)}
 .pa-admin .pa-scroll thead th{background:#23334c;color:#bdd7ff}
 .pa-admin .pa-scroll tr:hover{transform:none;background:#1d304d}
 .pa-admin label:has(input:disabled){opacity:.6}
+/* Access controls — scoped to admin dialog */
+.pa-admin .pa-panel {padding-top:18px}
+.pa-admin .pa-panel > p {font-weight:600;color:#bcd2f0;margin:14px 0 8px}
+.pa-admin .pa-line span {background:#20334e;border-radius:7px;padding:6px 10px}
+.pa-admin .pa-section {background:#121e31;border:1px solid #30435e;border-radius:12px;padding:13px;margin:12px 0}
+.pa-admin .pa-section-title {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pa-admin .pa-section-title span {font-size:12px;color:#9fb5d0}
+.pa-admin .pa-section .pa-grid {margin-bottom:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.pa-admin .pa-grid label {min-height:42px;gap:9px;font-size:13px;text-transform:none}
+.pa-admin .pa-pages label {text-transform:capitalize}
+.pa-admin .pa-tabs {padding:5px;background:#101b2d;border:1px solid #30435e;border-radius:10px}
+.pa-admin .pa-tabs button {flex:1;min-width:80px}
+@media(max-width:600px){.pa-admin .pa-section .pa-grid,.pa-admin .pa-grid.pa-pages{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-admin .pa-grid label{overflow-wrap:anywhere}.pa-admin .pa-section{padding:10px}}

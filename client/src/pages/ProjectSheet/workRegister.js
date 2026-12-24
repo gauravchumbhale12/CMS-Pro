@@ -1,3 +1,4 @@
+import {INSERT_SECTIONS, isInsertProject, visibleProjectWorks} from "../../config/projectTypes";
 export const sectionNames = [
   "Final Die Design Data", "Mould Base Data", "BOM", "Cylinders",
   "2D DWG", "Core Pins", "P20 Parts", "H13 Parts", "Coupler Order",
@@ -6,9 +7,9 @@ export const sectionNames = [
 ];
 export const completed = work => work.checked === true;
 export const percent = (done,total) => total ? Math.round(done * 100 / total) : 0;
-export function summarize(works) {
-  const map = new Map(sectionNames.map(name => [name, {name, total:0, done:0}]));
-  for (const work of works) {
+export function summarize(works, projectType) {
+  const map = new Map((isInsertProject(projectType) ? INSERT_SECTIONS : sectionNames).map(name => [name, {name, total:0, done:0}]));
+  for (const work of visibleProjectWorks(projectType, works)) {
     const name = work.section || "Other";
     if (!map.has(name)) map.set(name,{name,total:0,done:0});
     const section=map.get(name);

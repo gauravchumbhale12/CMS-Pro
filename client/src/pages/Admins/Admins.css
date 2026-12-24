@@ -118,3 +118,88 @@ background:#273449;
 .deleteBtn:hover{
     background:#dc2626;
 }
+/* Premium Admin Management — scoped to this page and independent of
+   the existing admin dialog and permission panel. */
+.am-panel {
+  --am-card:#142136;--am-border:#2b3e58;--am-text:#e8f0fc;--am-muted:#a0b2ca;
+  margin-top:22px;padding:22px;min-width:0;max-width:100%;
+  background:var(--am-card);border:1px solid var(--am-border);border-radius:17px;
+  box-shadow:0 8px 26px #0002;color:var(--am-text)
+}
+.am-panel .admins-header {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:20px}
+.am-panel .admins-header h1 {
+  display:flex;align-items:center;gap:12px;font-size:27px;line-height:1.25;letter-spacing:-.5px;margin:0;color:#f1f6ff
+}
+.am-panel .am-title-icon {
+  display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;
+  background:#203b65;border:1px solid #3b5b87;color:#97bdff
+}
+.am-panel .am-title-icon svg {width:22px;height:22px}
+.am-panel .am-toolbar {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;min-width:0;max-width:100%;margin-left:auto}
+.am-panel .admins-header input {
+  background:#0d182a;border:1px solid #344861;border-radius:9px;color:var(--am-text);
+  min-height:43px;padding:11px 13px;width:min(280px,100%);font:14px "Segoe UI",sans-serif
+}
+.am-panel .admins-header input::placeholder {color:var(--am-muted)}
+.am-panel .add-admin-btn {
+  display:inline-flex;align-items:center;justify-content:center;min-height:43px;
+  padding:10px 15px;margin:0;border-radius:9px;border:1px solid #5488ef;
+  background:linear-gradient(135deg,#3978f7,#235bd6);color:#fff;
+  font:600 14px/1.2 "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 13px #1259ed26
+}
+.am-panel .add-admin-btn:hover {filter:brightness(1.1)}
+.am-panel .am-scroll {overflow:auto;max-width:100%;border:1px solid var(--am-border);border-radius:12px;scrollbar-width:thin;scrollbar-color:#40536d #101b2b}
+.am-panel .admin-table {
+  background:#152136;border-collapse:separate;border-spacing:0;width:100%;min-width:720px;
+  text-align:left;border-radius:0;overflow:visible
+}
+.am-panel .admin-table th {
+  background:#101b2d;padding:13px 12px;color:#a9bbd3;font:600 13px/1.3 "Segoe UI",sans-serif;
+  text-align:left;white-space:nowrap;border-bottom:1px solid #2b3d56
+}
+.am-panel .admin-table td {
+  padding:13px 12px;font:400 14px/1.4 "Segoe UI",sans-serif;
+  color:#e0e9f6;border-bottom:1px solid #2a3b52;vertical-align:middle;overflow-wrap:anywhere
+}
+.am-panel .admin-table tr:last-child td {border-bottom:0}
+.am-panel .admin-table tbody tr {transition:background .15s}
+.am-panel .admin-table tbody tr:nth-child(even) {background:#121e31}
+.am-panel .admin-table tbody tr:hover {background:#1c2c45;transform:none}
+.am-panel .admin-table .am-id {color:#aabbd1}
+.am-panel .admin-table .am-name {font-size:15px;font-weight:600;color:#f1f6ff}
+.am-panel .am-role {
+  display:inline-block;padding:4px 8px;border-radius:6px;
+  background:#1b2e47;color:#bed5f2;border:1px solid #3c526e;font:500 13px/1.3 "Segoe UI",sans-serif
+}
+.am-panel .am-role[data-super=true] {background:#26375e;color:#b6ceff;border-color:#425d87}
+.am-panel .am-status {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:#29394e;color:#c8d6e8;border:1px solid #40526b;border-radius:20px;
+  padding:5px 10px;font:600 12px/1.3 "Segoe UI",sans-serif;white-space:nowrap
+}
+.am-panel .am-status::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.am-panel .am-status[data-status=active] {background:#18855f25;color:#6be0b4;border-color:#37ae8245}
+.am-panel .am-status[data-status=inactive] {background:#462d3c;color:#f6a2aa;border-color:#734653}
+.am-panel button.am-status {cursor:pointer}
+.am-panel button.am-status:hover {filter:brightness(1.2)}
+.am-panel .am-actions {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.am-panel .am-action {
+  display:inline-grid;place-items:center;height:36px;min-width:36px;padding:0 9px;border-radius:8px;
+  margin:0;cursor:pointer;transition:background .15s,border-color .15s
+}
+.am-panel .am-action svg {width:16px;height:16px}
+.am-panel .am-edit {background:#1e354e;color:#9bc4ff;border:1px solid #416184}
+.am-panel .am-delete {background:#462d3c;color:#f6a2aa;border:1px solid #734653}
+.am-panel .am-edit:hover {background:#284969;border-color:#72a7ef}
+.am-panel .am-delete:hover {background:#703a48;border-color:#be6875}
+.am-panel :is(button,input):focus-visible {outline:2px solid #8ab6ff;outline-offset:2px}
+@media screen and (max-width:1050px) {
+  .am-panel {padding:16px;margin-top:18px}
+  .am-panel .am-toolbar {margin-left:0;justify-content:flex-end}
+}
+@media screen and (max-width:740px) {
+  .am-panel .am-scroll {border:0;background:none}
+  .am-panel .admin-table {min-width:0}
+  .am-panel .am-action {min-width:42px;min-height:42px}
+  .am-panel .am-toolbar>.add-admin-btn {min-height:44px}
+}

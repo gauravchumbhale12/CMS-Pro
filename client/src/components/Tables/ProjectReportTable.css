@@ -350,3 +350,122 @@ table::-webkit-scrollbar-thumb{
     }
 
 }
+/* CMS Pro — Project Management only. Keep all legacy shared styles above
+   intact for the other pages that use them. */
+.report-box.ap-projects {
+  --pm-card:#142136;--pm-border:#2b3e58;--pm-text:#e8f0fc;--pm-muted:#a0b2ca;
+  background:#142136;border:1px solid var(--pm-border);border-radius:17px;
+  box-shadow:0 8px 26px #0002;padding:22px;margin-top:22px;color:var(--pm-text);
+}
+.ap-projects .toolbar {gap:16px;margin-bottom:20px;align-items:center}
+.ap-projects .toolbar h2 {display:flex;align-items:center;gap:12px;font-size:27px;line-height:1.25;letter-spacing:-.5px;margin:0;color:#f1f6ff}
+.ap-projects .pm-title-icon {display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;background:#203b65;border:1px solid #3b5b87;color:#97bdff}
+.ap-projects .pm-title-icon svg {width:22px;height:22px}
+.ap-projects .toolbar-right {gap:10px}
+.ap-projects .toolbar :is(input,select) {
+  background:#0d182a;border:1px solid #344861;border-radius:9px;color:var(--pm-text);
+  min-height:43px;padding:11px 13px;font:14px "Segoe UI",sans-serif;color-scheme:dark
+}
+.ap-projects .toolbar input {width:min(280px,100%)}
+.ap-projects .toolbar input::placeholder {color:var(--pm-muted)}
+.ap-projects .toolbar .ap-primary,.ap-projects .toolbar .openBtn {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:43px;padding:10px 15px;margin:0;border:1px solid #42658d;border-radius:9px;
+  background:#203650;color:#cce1ff;font:600 14px/1.2 "Segoe UI",sans-serif;
+  cursor:pointer;white-space:nowrap;box-shadow:none;
+}
+.ap-projects .toolbar .openBtn {
+  color:#fff;border-color:#5488ef;background:linear-gradient(135deg,#3978f7,#235bd6);
+  box-shadow:0 4px 13px #1259ed26;
+}
+.ap-projects .toolbar .ap-primary svg {width:16px;height:16px}
+.ap-projects .toolbar .ap-primary:hover {background:#284768}
+.ap-projects .ap-scroll {overflow:auto;border:1px solid var(--pm-border);border-radius:12px;max-width:100%;scrollbar-width:thin;scrollbar-color:#40536d #101b2b}
+.ap-projects .ap-scroll>table {
+  background:#152136;border-collapse:separate;border-spacing:0;width:100%;min-width:1080px;
+  text-align:left;border-radius:0;overflow:visible;
+}
+.ap-projects .ap-scroll>table thead {background:#101b2d}
+.ap-projects .ap-scroll>table th {
+  padding:13px 12px;color:#a9bbd3;font:600 13px/1.3 "Segoe UI",sans-serif;
+  text-align:left;white-space:nowrap;border-bottom:1px solid #2b3d56;
+}
+.ap-projects .ap-scroll>table td {
+  padding:13px 12px;font:400 14px/1.4 "Segoe UI",sans-serif;
+  color:#e0e9f6;border-bottom:1px solid #2a3b52;vertical-align:middle;
+}
+.ap-projects .ap-scroll>table tr:last-child td {border-bottom:0}
+.ap-projects .ap-scroll>table tbody tr {transition:background .15s}
+.ap-projects .ap-scroll>table tbody tr:nth-child(even) {background:#121e31}
+.ap-projects .ap-scroll>table tbody tr:hover {background:#1c2c45;transform:none}
+.ap-projects .ap-scroll>table .pm-wo {font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ap-projects .ap-scroll>table .pm-name {font-weight:600;color:#f1f6ff;min-width:145px;overflow-wrap:anywhere}
+.ap-projects .pm-type {
+  display:inline-block;padding:4px 8px;border-radius:6px;border:1px solid #3c526e;
+  background:#1b2e47;color:#bed5f2;font-weight:500;font-size:13px;white-space:nowrap;
+}
+.ap-projects .pm-type[data-type=inserts] {background:#163b3a;color:#83dac9;border-color:#2f625c}
+.ap-projects .pm-type[data-type=none] {border-color:transparent;background:transparent;color:#a0b2ca}
+.ap-projects button.ap-owner {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  font-size:12px;min-height:35px;padding:7px 10px;background:#1b2f49;border-color:#395572;color:#c8e0ff;
+}
+.ap-projects button.ap-owner svg {flex:none;width:13px;height:13px}
+.ap-projects .pm-status {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:#29394e;color:#c8d6e8;border:1px solid #40526b;border-radius:20px;
+  padding:4px 9px;font:600 12px/1.3 "Segoe UI",sans-serif;white-space:nowrap;
+}
+.ap-projects .pm-status::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ap-projects .pm-status[data-status=running] {background:#3979db20;color:#99c6ff;border-color:#4a90f745}
+.ap-projects .pm-status[data-status=pending] {background:#b981251b;color:#f4c26d;border-color:#bc8a3b45}
+.ap-projects .pm-status[data-status=completed] {background:#18855f25;color:#6be0b4;border-color:#37ae8245}
+.ap-projects .pm-action-cell {min-width:210px}
+.ap-projects .pm-actions {display:flex;align-items:center;gap:7px;flex-wrap:nowrap}
+.ap-projects .pm-action {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:36px;min-width:36px;padding:0 9px;border-radius:8px;border:1px solid #3c5674;
+  background:#223951;color:#a9caff;margin:0;cursor:pointer;
+  font:600 13px/1.25 "Segoe UI",sans-serif;transition:background .15s,border-color .15s;
+}
+.ap-projects .pm-action svg {width:16px;height:16px;flex:none}
+.ap-projects .pm-edit {background:#1e354e;color:#9bc4ff;border-color:#416184}
+.ap-projects .pm-delete {background:#462d3c;color:#f6a2aa;border-color:#734653}
+.ap-projects .pm-work {background:linear-gradient(135deg,#3276e9,#245aca);border-color:#5488ea;color:#fff;padding:0 10px;white-space:nowrap}
+.ap-projects .pm-edit:hover {background:#284969;border-color:#72a7ef}
+.ap-projects .pm-delete:hover {background:#703a48;border-color:#be6875}
+.ap-projects .pm-work:hover {background:#346de0}
+.ap-projects :is(button,input,select):focus-visible {outline:2px solid #8ab6ff;outline-offset:2px}
+@media screen and (max-width:740px) {
+  .ap-projects .ap-scroll {border:0;background:none}
+  .ap-projects .pm-actions {flex-wrap:wrap;width:100%;gap:8px}
+  .ap-projects .pm-action {min-width:42px;min-height:42px}
+  .ap-projects .pm-work {flex:1 1 125px;white-space:nowrap}
+}
+@media screen and (max-width:900px) {
+  .ap-projects .toolbar {align-items:flex-start}
+}
+
+/* Keep all four desktop controls together; wrap the entire toolbar on
+   narrower desktops instead of putting Add Project alone on a second row. */
+.ap-projects .ap-scroll>table .pm-name {font-size:15px}
+@media screen and (min-width:1051px) {
+  .ap-projects .toolbar {flex-flow:row wrap;align-items:center}
+  .ap-projects .toolbar h2 {flex:0 0 auto}
+  .ap-projects .toolbar-right {
+    display:flex;flex:0 1 auto;flex-flow:row nowrap;align-items:center;
+    justify-content:flex-end;width:auto;min-width:0;max-width:100%;margin-left:auto;
+  }
+  .ap-projects .toolbar-right>input {flex:1 1 240px;width:clamp(175px,16vw,280px);min-width:140px}
+  .ap-projects .toolbar-right>select,.ap-projects .toolbar-right>button {flex:0 0 auto}
+}
+@media screen and (max-width:740px) {
+  body #root .ap-projects .ap-scroll>table td.pm-name {font-size:14px}
+}
+
+/* High priority — visual only */
+.ap-projects .ap-scroll>table tbody tr.high-priority-row {background:#302737;}
+.ap-projects .ap-scroll>table tbody tr.high-priority-row:hover {background:#3b2c3d;}
+.ap-projects .ap-scroll>table tbody tr.high-priority-row>td {background:transparent;}
+.ap-projects .ap-scroll>table tbody tr.high-priority-row>td:first-child {box-shadow:inset 3px 0 #f87171;}
+.ap-projects .high-priority-label {display:block;margin-top:4px;color:#fca5a5;font-size:12px;font-weight:600;line-height:1.2;}

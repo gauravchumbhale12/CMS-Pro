@@ -1,3 +1,4 @@
+import {allowedProjectSection, visibleProjectWorks, projectTypeLabel} from "../../config/projectTypes";
 import {useEffect,useRef,useState} from "react";
 import {useNavigate,useParams} from "react-router-dom";
 import {FiArrowLeft,FiCheckCircle,FiClock,FiFolder,FiGrid,FiList,FiPlus,FiSearch,FiEdit2,FiTrash2,FiX} from "react-icons/fi";
@@ -23,7 +24,8 @@ function Register({id}){
   const project=projects.find(p=>String(p.id)===String(id));
   const allowed=can(currentUser,"projects","sheet");
   const allow=key=>can(currentUser,"work",key);
-  const [section,setSection]=useState("");
+  const [chosenSection,setSection]=useState("");
+  const section=(!chosenSection || allowedProjectSection(project?.projectType, chosenSection)) ? chosenSection : "";
   const [status,setStatus]=useState("All");
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(null);
@@ -38,18 +40,18 @@ function Register({id}){
   useEffect(()=>{
     if(!project?.id||!allowed)return;
     let active=true;
-    ensureDefaultWorks(project.id).then(()=>{if(active)setSeed("ready")}).catch(e=>{
+    ensureDefaultWorks(project.id,project.projectType).then(()=>{if(active)setSeed("ready")}).catch(e=>{
       if(active){setSeed("error");setError(e?.message||"Could not initialize works.")}
     });
     return ()=>{active=false};
-  },[project?.id,ensureDefaultWorks,allowed]);
+  },[project?.id,project?.projectType,ensureDefaultWorks,allowed]);
   useEffect(()=>{
     const guard=e=>{if(draftRef.current.size){e.preventDefault();e.returnValue="";}};
     window.addEventListener("beforeunload",guard);
     return ()=>window.removeEventListener("beforeunload",guard);
   },[]);
-  const works=project?getProjectWorks(project.id):[];
-  const groups=summarize(works);
+  const works=project?visibleProjectWorks(project.projectType,getProjectWorks(project.id)):[];
+  const groups=summarize(works,project?.projectType);
   const done=works.filter(completed).length;
   const progress=percent(done,works.length);
   const rows=filterWorks(works,section,status,search);
@@ -139,11 +141,12 @@ function Register({id}){
     <main className="wr-main">
       <div className="wr-nav"><Navbar/></div>
       <div className="wr-content">
-        <div className="wr-heading"><button className="wr-button" onClick={back}><FiArrowLeft/> Projects</button><h1>Project Work Register</h1></div>
+        <div className="wr-heading"><button className="wr-button" onClick={back}><FiArrowLeft/> Projects</button><h1>Project Work</h1></div>
         {!project||!allowed ? <div className="wr-empty">{!projectsReady&&allowed?"Loading project…":projectsError||"Project unavailable or no longer assigned."}</div> : <>
           <section className="wr-project">
             <div className="wr-project-name"><span className="wr-project-icon"><FiFolder size={25}/></span><div><small>WO {project.projectId??"—"}</small><h2>{project.name||"Untitled project"}</h2></div></div>
             {label("Customer",project.client)}
+            {label("Types",projectTypeLabel(project.projectType))}
             {label("Start date",project.start)}
             {label("Delivery date",project.end)}
             <span className="wr-status" data-status={String(project.status||"Pending").toLowerCase()}>{project.status||"Pending"}</span>
@@ -164,7 +167,7 @@ function Register({id}){
               <header className="wr-register-header">
                 <div className="wr-register-title"><div><h2>{section||"All works"}</h2><small>{sectionDone} of {sectionTotal} completed</small></div>{allow("add")&&<button className="wr-primary" onClick={()=>setModal({section})}><FiPlus/> Add work</button>}</div>
                 <div className="wr-toolbar">
-                  <label className="wr-search"><FiSearch/><input aria-label="Search works" placeholder={section?"Search this section…":"Search all works…"} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button aria-label="Clear search" onClick={()=>setSearch("")}><FiX/></button>}</label>
+                  <label className="wr-search"><FiSearch/><input autoComplete="off" aria-label="Search works" placeholder={section?"Search this section…":"Search all works…"} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button aria-label="Clear search" onClick={()=>setSearch("")}><FiX/></button>}</label>
                   <div className="wr-filters" aria-label="Work status">{["All","Pending","Completed"].map(s=><button key={s} aria-pressed={status===s} onClick={()=>setStatus(s)}>{s}</button>)}</div>
                 </div>
               </header>
@@ -177,7 +180,7 @@ function Register({id}){
                       <td className="wr-check-col"><input type="checkbox" aria-label={"Complete "+work.title} checked={completed(work)} disabled={!allow("toggle")||pending[work.id]} onChange={()=>action(work,()=>toggleWork(work))}/></td>
                       <td><strong>{work.title}</strong>{!section&&<small>{work.section||"Other"}</small>}{work.description&&<small>{work.description}</small>}</td>
                       <td><span className="wr-status" data-status={completed(work)?"completed":String(work.status||"Pending").toLowerCase()}>{completed(work)?"Completed":work.status==="Running"?"Running":"Pending"}</span></td>
-                      <td className="wr-remark"><div><input data-remark type="text" aria-label={"Remark for "+work.title} placeholder="Enter remark…" value={remark} readOnly={!allowRemark} onChange={e=>changeRemark(work,e.target.value)} onBlur={()=>saveRemark(work.id)} onKeyDown={e=>onRemarkKey(e,work)}/>{draft?.state==="error"?<button className="wr-retry" onClick={()=>saveRemark(work.id)}>Retry</button>:draft?.state==="dirty"||draft?.state==="saving"?<small className="wr-saving">{draft.state==="saving"?"Saving…":"Unsaved"}</small>:draft?.state==="saved"?<FiCheckCircle className="wr-saved" aria-label="Saved"/>:null}</div></td>
+                      <td className="wr-remark"><div><input autoComplete="off" data-remark type="text" aria-label={"Remark for "+work.title} placeholder="Enter remark…" value={remark} readOnly={!allowRemark} onChange={e=>changeRemark(work,e.target.value)} onBlur={()=>saveRemark(work.id)} onKeyDown={e=>onRemarkKey(e,work)}/>{draft?.state==="error"?<button className="wr-retry" onClick={()=>saveRemark(work.id)}>Retry</button>:draft?.state==="dirty"||draft?.state==="saving"?<small className="wr-saving">{draft.state==="saving"?"Saving…":"Unsaved"}</small>:draft?.state==="saved"?<FiCheckCircle className="wr-saved" aria-label="Saved"/>:null}</div></td>
                       {(allow("edit")||allow("delete"))&&<td><div className="wr-actions">{allow("edit")&&<button aria-label={"Edit "+work.title} title="Edit work" onClick={()=>setModal({work})}><FiEdit2/></button>}{allow("delete")&&<button className="wr-delete" aria-label={"Delete "+work.title} title="Delete work" disabled={pending[work.id]||draft?.state==="saving"||draft?.state==="dirty"||draft?.state==="error"} onClick={()=>action(work,()=>deleteWork(work.id))}><FiTrash2/></button>}</div></td>}
                     </tr>
                   })}

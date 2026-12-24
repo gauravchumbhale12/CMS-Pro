@@ -1,7 +1,7 @@
 export const reports = [
- ["master","Master Project Report"],["progress","Project Progress"],["matrix","Manufacturing Matrix"],
+ ["master","Master Project Report"],["matrix","Manufacturing Matrix"],
  ["workPending","Pending Works"],["workDone","Completed Works"],["overdue","Overdue Projects"],
- ["individual","Individual Project"],["customer","Customer Wise"],["running","Running Projects"],
+ ["running","Running Projects"],
  ["completed","Completed Projects"],["pending","Pending Projects"],["assignment","Project Assignment"]
 ];
 export const actions = {view:"View", excel:"Excel", pdf:"PDF", print:"Print", open:"Sheet", filters:"Filters", reset:"Reset"};

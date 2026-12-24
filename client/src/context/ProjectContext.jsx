@@ -1,3 +1,4 @@
+import {allowedProjectSection, isInsertProject, INSERT_WORK_TITLES} from "../config/projectTypes";
 import {can} from "../rights";
 import { useAuth } from "./AuthContext";
 import { useAdmin } from "./AdminContext";
@@ -185,7 +186,7 @@ export const DEFAULT_WORK_STRUCTURE = [
 ===================================================== */
 
 const createDefaultWorks = async (
-  projectId
+  projectId, projectType
 ) => {
 
   try {
@@ -210,13 +211,13 @@ const createDefaultWorks = async (
     let totalWorks = 0;
 
 
-    DEFAULT_WORK_STRUCTURE.forEach(
+    DEFAULT_WORK_STRUCTURE.filter(section => allowedProjectSection(projectType, section.category)).forEach(
       (
         section,
         categoryIndex
       ) => {
 
-        section.works.forEach(
+        (isInsertProject(projectType) ? INSERT_WORK_TITLES : section.works).forEach(
           (
             workName,
             workIndex
@@ -419,6 +420,10 @@ export const ProjectProvider = ({
 
     try {
 
+      if (project.projectType && !["Die (HPDC)", "INSERTS"].includes(project.projectType)) {
+        throw new Error("Invalid project type.");
+      }
+
       const projectData = {
 
         projectId:
@@ -435,6 +440,8 @@ export const ProjectProvider = ({
         client:
           project.client ||
           "",
+
+        ...(project.projectType ? {projectType: project.projectType} : {}),
 
         status:
           project.status ||
@@ -511,7 +518,7 @@ export const ProjectProvider = ({
 
       const worksCreated =
         await createDefaultWorks(
-          projectData.projectId
+          projectData.projectId, projectData.projectType
         );
 
       if (!worksCreated) {
@@ -647,6 +654,10 @@ export const ProjectProvider = ({
          UPDATE DATA
       ------------------------------------------------ */
 
+      if (project.projectType && !["Die (HPDC)", "INSERTS"].includes(project.projectType)) {
+        throw new Error("Invalid project type.");
+      }
+
       const updateData = {
 
         projectId:
@@ -662,6 +673,8 @@ export const ProjectProvider = ({
         client:
           project.client ||
           "",
+
+        ...(project.projectType ? {projectType: project.projectType} : {}),
 
         status:
           project.status ||
@@ -1441,7 +1454,7 @@ export const ProjectProvider = ({
 
         const created =
           await createDefaultWorks(
-            canonicalProjectId
+            canonicalProjectId, currentProject.projectType
           );
 
 

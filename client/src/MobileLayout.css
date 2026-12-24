@@ -89,11 +89,12 @@
   }
   body #root .ap-scroll td:nth-child(1)::before{content:"Work order"}
   body #root .ap-scroll td:nth-child(2)::before{content:"Project"}
-  body #root .ap-scroll td:nth-child(3)::before{content:"Customer"}
-  body #root .ap-scroll td:nth-child(4)::before{content:"Assigned to"}
-  body #root .ap-scroll td:nth-child(5)::before{content:"Status"}
-  body #root .ap-scroll td:nth-child(6)::before{content:"Start date"}
-  body #root .ap-scroll td:nth-child(7)::before{content:"End date"}
+  body #root .ap-scroll td:nth-child(3)::before{content:"Types"}
+  body #root .ap-scroll td:nth-child(4)::before{content:"Customer"}
+  body #root .ap-scroll td:nth-child(5)::before{content:"Assigned to"}
+  body #root .ap-scroll td:nth-child(6)::before{content:"Status"}
+  body #root .ap-scroll td:nth-child(7)::before{content:"Start date"}
+  body #root .ap-scroll td:nth-child(8)::before{content:"End date"}
   body #root .taskBox td:nth-child(1)::before{content:"Work order"}
   body #root .taskBox td:nth-child(2)::before{content:"Project"}
   body #root .taskBox td:nth-child(3)::before{content:"Task"}
@@ -105,7 +106,7 @@
   body #root .admin-table td:nth-child(3)::before{content:"Email"}
   body #root .admin-table td:nth-child(4)::before{content:"Role"}
   body #root .admin-table td:nth-child(5)::before{content:"Status"}
-  body #root :is(.ap-scroll td:nth-child(8),.taskBox td:nth-child(7),.admin-table td:nth-child(6)){
+  body #root :is(.ap-scroll td:nth-child(9),.taskBox td:nth-child(7),.admin-table td:nth-child(6)){
     grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid #293d58!important;padding-top:10px!important;
   }
   body #root :is(.ap-scroll,.taskBox,.admin-table) td button{max-width:100%;min-height:42px;margin:0!important;white-space:normal;overflow-wrap:anywhere}

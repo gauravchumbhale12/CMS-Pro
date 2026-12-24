@@ -45,9 +45,15 @@ function AddProject({ onAdd, project, onClose }) {
     const name = field("name").value.trim();
     const client = field("client").value.trim();
     const workOrder = field("id").value.trim();
+    const projectType = data.get("projectType");
     if (!name || !client) {
       setError("Enter a project name and a customer name.");
       field(!name ? "name" : "client").focus();
+      return;
+    }
+    if ((!edit || projectType) && !["Die (HPDC)", "INSERTS"].includes(projectType)) {
+      setError("Select a project type.");
+      form.elements.namedItem("projectType").focus();
       return;
     }
     if (data.get("end") < data.get("start")) {
@@ -66,6 +72,7 @@ function AddProject({ onAdd, project, onClose }) {
         ...(edit?{id:project.id,projectId:workOrder,previousOwner:original}:{id:workOrder}),
         name,
         client,
+        ...(projectType ? {projectType} : {}),
         status: data.get("status"),
         priority: data.get("priority"),
         ...(!edit?{progress:0}:{}),
@@ -114,11 +121,18 @@ function AddProject({ onAdd, project, onClose }) {
               <label>Work order no.
                 <input autoComplete="off" defaultValue={project?.projectId??""} data-cms-field="id" type="text" inputMode="numeric" pattern="[0-9]+" title="Use digits only" placeholder="e.g. 11713" required/>
               </label>
+              <label>Project name
+                <input autoComplete="off" defaultValue={project?.name??""} data-cms-field="name" placeholder="Enter project name" required/>
+              </label>
               <label>Customer
                 <input autoComplete="off" defaultValue={project?.client??""} data-cms-field="client" placeholder="Customer name" required/>
               </label>
-              <label className="cn-wide">Project name
-                <input autoComplete="off" defaultValue={project?.name??""} data-cms-field="name" placeholder="Enter project name" required/>
+              <label>Types
+                <select name="projectType" defaultValue={project?.projectType??""} required={!edit}>
+                  <option value="" disabled>Select type</option>
+                  <option value="Die (HPDC)">Die (HPDC)</option>
+                  <option value="INSERTS">INSERTS</option>
+                </select>
               </label>
               <label className="cn-wide">Assign To
                 <select disabled={!assign && !(edit&&original&&remove)} name="assignedTo" value={owner} onChange={e => setOwner(e.target.value)}>

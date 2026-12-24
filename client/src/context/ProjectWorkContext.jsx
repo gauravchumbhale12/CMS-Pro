@@ -1,3 +1,4 @@
+import {allowedProjectSection, visibleProjectWorks, isInsertProject, INSERT_DEFAULT_WORKS, insertSectionName} from "../config/projectTypes";
 import {can} from "../rights";
 import { useProject } from "./ProjectContext";
 import { useAuth } from "./AuthContext";
@@ -150,7 +151,7 @@ const DEFAULT_PROJECT_WORKS = {
 
   // Deleted documents stay in Firestore as tombstones. The initializer
   // deliberately reads them too, so a deleted default slot stays occupied.
-  const ensureDefaultWorks = async projectId => {
+  const ensureDefaultWorks = async (projectId, projectType) => {
     if (projectId == null || !String(projectId).trim()) return;
 
     const snapshot = await getDocs(query(
@@ -164,12 +165,12 @@ const DEFAULT_PROJECT_WORKS = {
       if (row.templateWorkId) ids.add(row.templateWorkId);
       // Older random-ID rows may predate the stable ID scheme.
       if (!item.id.startsWith("default__") && !row.templateWorkId) {
-        legacy.add(workKey(row.section, row.title));
+        legacy.add(workKey(isInsertProject(projectType) ? (insertSectionName(row.section) || row.section) : row.section, row.title));
       }
     }
 
     const missing = [];
-    for (const [section, titles] of Object.entries(DEFAULT_PROJECT_WORKS)) {
+    for (const [section, titles] of Object.entries(isInsertProject(projectType) ? INSERT_DEFAULT_WORKS : DEFAULT_PROJECT_WORKS)) {
       for (const title of titles) {
         const id = createDefaultWorkId(projectId, section, title);
         if (ids.has(id) || legacy.has(workKey(section, title))) continue;
@@ -199,7 +200,10 @@ export function ProjectWorkProvider({ children }) {
   const { currentUser } = useAuth();
   const scope = JSON.stringify(projects.map(p=>String(p.id)).sort());
   const [feed,setFeed] = useState(null);
-  const works = feed?.scope === scope ? feed.rows : [];
+  const rawWorks = feed?.scope === scope ? feed.rows : [];
+  // Keep existing documents intact; only the active register and its totals are type-specific.
+  const typeById = new Map(projects.map(project => [String(project.id), project.projectType]));
+  const works = rawWorks.flatMap(work => visibleProjectWorks(typeById.get(String(work.projectId)), [work]));
   useEffect(() => {
     const ids = JSON.parse(scope);
     const parts = new Map();
@@ -244,6 +248,9 @@ export function ProjectWorkProvider({ children }) {
 
     if (!work) {
       return;
+    }
+    if (!allowedProjectSection(typeById.get(String(work.projectId)), work.section)) {
+      throw Error("This section is not available for an INSERTS project.");
     }
 
     await addDoc(
@@ -296,7 +303,7 @@ export function ProjectWorkProvider({ children }) {
      if (row && !id.startsWith("default__") && !row.templateWorkId &&
          row.isCustom !== true && typeof changes.title === "string") {
        // Keep the original template slot when renaming a legacy default.
-       for (const [section, titles] of Object.entries(DEFAULT_PROJECT_WORKS)) {
+       for (const [section, titles] of Object.entries(isInsertProject(typeById.get(String(row.projectId))) ? INSERT_DEFAULT_WORKS : DEFAULT_PROJECT_WORKS)) {
          const original = titles.find(title =>
            workKey(section, title) === workKey(row.section, row.title));
          if (original) {

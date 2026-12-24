@@ -4,6 +4,7 @@ import Navbar from "../../components/Navbar/Navbar";
 import { useAdmin } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
 import { useState } from "react";
+import {FiUsers, FiEdit2, FiTrash2} from "react-icons/fi";
 import AddAdmin from "./AddAdmin";
 import EditAdmin from "./EditAdmin";
 
@@ -38,17 +39,12 @@ function Admins() {
       >
         <Navbar />
 
+        <section className="am-panel">
         <div className="admins-header">
-          <h1>👥 Admin Management</h1>
+          <h1><span className="am-title-icon"><FiUsers aria-hidden="true"/></span>Admin Management</h1>
 
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              alignItems: "center",
-            }}
-          >
-            <input
+          <div className="am-toolbar">
+            <input autoComplete="off" aria-label="Search admin"
               type="text"
               placeholder="Search Admin..."
               value={search}
@@ -61,7 +57,7 @@ function Admins() {
           </div>
         </div>
 
-        <table className="admin-table">
+        <div className="am-scroll"><table className="admin-table">
           <thead>
             <tr>
               <th>ID</th>
@@ -97,23 +93,22 @@ function Admins() {
             ) : (
               filteredAdmins.map((admin) => (
                 <tr key={admin.id}>
-                  <td>{admin.id}</td>
+                  <td className="am-id">{admin.id}</td>
 
-                  <td>{admin.name}</td>
+                  <td className="am-name">{admin.name}</td>
 
                   <td>{admin.email}</td>
 
-                  <td>{admin.role}</td>
+                  <td><span className="am-role" data-super={admin.role==="Super Admin"}>{admin.role}</span></td>
 
                   <td>
                     {currentUser.role ===
                     "Super Admin" ? (
                       <button
-                        className={
-                          admin.status === "Active"
-                            ? "activeBtn"
-                            : "inactiveBtn"
-                        }
+                        type="button"
+                        className="am-status"
+                        data-status={admin.status?.toLowerCase()}
+                        title="Change admin status"
                         onClick={() =>
                           toggleStatus(admin.id)
                         }
@@ -121,37 +116,44 @@ function Admins() {
                         {admin.status}
                       </button>
                     ) : (
-                      <span>{admin.status}</span>
+                      <span className="am-status" data-status={admin.status?.toLowerCase()}>{admin.status}</span>
                     )}
                   </td>
 
                   {currentUser.role ===
                     "Super Admin" && (
-                    <td>
+                    <td><div className="am-actions">
                       <button
-                        className="editBtn"
+                        type="button"
+                        className="am-action am-edit"
+                        title="Edit admin"
+                        aria-label={"Edit admin "+admin.name}
                         onClick={() =>
                           setSelectedAdmin(admin)
                         }
                       >
-                        Edit
+                        <FiEdit2 aria-hidden="true"/>
                       </button>
 
                       <button
-                        className="deleteBtn"
+                        type="button"
+                        className="am-action am-delete"
+                        title="Delete admin"
+                        aria-label={"Delete admin "+admin.name}
                         onClick={() =>
                           deleteAdmin(admin.id)
                         }
                       >
-                        Delete
+                        <FiTrash2 aria-hidden="true"/>
                       </button>
-                    </td>
+                    </div></td>
                   )}
                 </tr>
               ))
             )}
           </tbody>
-        </table>
+        </table></div>
+        </section>
 
         {selectedAdmin && (
           <EditAdmin

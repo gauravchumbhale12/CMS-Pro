@@ -2,7 +2,8 @@ import { useState,useEffect,useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAdmin } from "../../context/AdminContext";
 import { normalize } from "../../rights";
-import AccessPanel, { fixedNavigation } from "./AccessPanel";
+import AccessPanel from "./AccessPanel";
+import { fixedNavigation } from "./accessNavigation";
 import "../Projects/NewProjectDialog.css";
 import "./AdminDialog.css";
 

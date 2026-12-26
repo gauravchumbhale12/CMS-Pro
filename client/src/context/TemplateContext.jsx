@@ -18,9 +18,13 @@ import {
 
 import { db } from "../firebase/firebase";
 
+import {useAuth} from "./AuthContext";
+
 const TemplateContext = createContext();
 
 export function TemplateProvider({ children }) {
+  const {currentUser}=useAuth();
+  const superAdmin=currentUser?.role==="Super Admin";
   const [sections, setSections] = useState([]);
   const [points, setPoints] = useState([]);
 
@@ -29,6 +33,7 @@ export function TemplateProvider({ children }) {
   // ===========================
 
   useEffect(() => {
+    if(!superAdmin)return;
     const q = query(
       collection(db, "templateSections"),
       orderBy("order", "asc")
@@ -44,13 +49,14 @@ export function TemplateProvider({ children }) {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [superAdmin]);
 
   // ===========================
   // Points Realtime
   // ===========================
 
   useEffect(() => {
+    if(!superAdmin)return;
     const q = query(
       collection(db, "templatePoints"),
       orderBy("order", "asc")
@@ -66,7 +72,7 @@ export function TemplateProvider({ children }) {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [superAdmin]);
 
   // ===========================
   // SECTION CRUD

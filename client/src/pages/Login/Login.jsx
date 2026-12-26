@@ -1,7 +1,7 @@
 
 import "./Login.css";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 
 import {
   FaEnvelope,
@@ -13,71 +13,33 @@ import {
 // COMPANY LOGO
 import logo from "../../assets/logo-icon.png";
 
-import { useAdmin } from "../../context/AdminContext";
 import { useAuth } from "../../context/AuthContext";
 
-import JayShriRam from "../../components/JayShriRam/JayShriRam";
 
 function Login() {
-  const navigate = useNavigate();
-
-  const { admins } = useAdmin();
-  const { login } = useAuth();
+  const { login,currentUser,authError } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(false);
+  const [error,setError]=useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   // ==========================================
   // LOGIN FUNCTION
   // ==========================================
 
-  const handleLogin = () => {
-    if (loading) return;
-
-    if (!email.trim() || !password.trim()) {
-      alert("Please enter Email and Password");
-      return;
-    }
-
-    const user = admins.find(
-      (admin) =>
-        admin.email.toLowerCase() ===
-          email.trim().toLowerCase() &&
-        admin.password === password.trim()
-    );
-
-    if (!user) {
-      alert("Invalid Email or Password");
-      return;
-    }
-
-    if (user.status !== "Active") {
-      alert("This account is Inactive.");
-      return;
-    }
-
-    setLoading(true);
-
-    login(user);
-
-    setShowWelcome(true);
-
-    setTimeout(() => {
-      navigate("/dashboard", { replace: true });
-    }, 0);
+  const handleLogin = async () => {
+    if(loading)return;
+    if(!email.trim()||!password){setError("Please enter your Login ID and password.");return}
+    setLoading(true);setError("");
+    try{await login(email,password);setPassword("")}
+    catch(err){
+      setError(err?.code==="auth/too-many-requests"?"Too many attempts. Please try again later.":"Unable to sign in. Check your login ID, password and internet connection.");
+    }finally{setLoading(false)}
   };
-
-  // ==========================================
-  // WELCOME SCREEN
-  // ==========================================
-
-  if (showWelcome) {
-    return <JayShriRam />;
-  }
+  if(currentUser)return <Navigate to="/dashboard" replace/>;
 
   // ==========================================
   // LOGIN PAGE
@@ -120,8 +82,8 @@ function Login() {
             <FaEnvelope className="input-icon" />
 
             <input
-              type="email"
-              placeholder="Email Address"
+              type="text"
+              placeholder="Login ID or Email"
               autoComplete="off"
               value={email}
               onChange={(e) =>
@@ -194,6 +156,8 @@ function Login() {
               ? "Signing In..."
               : "Login"}
           </button>
+
+          {(error||authError)&&<p role="alert" style={{color:"#ef9898",marginTop:12}}>{error||authError}</p>}
 
           {/* FOOTER */}
 

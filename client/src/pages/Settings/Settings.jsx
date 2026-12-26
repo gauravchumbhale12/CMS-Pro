@@ -20,11 +20,11 @@ function Settings() {
   const {
     currentUser,
     refreshCurrentUser,
+    changePassword,
   } = useAuth();
 
   const {
     admins,
-    changePassword,
     updateProfile,
   } = useAdmin();
 
@@ -172,7 +172,7 @@ function Settings() {
 
       if (!email.trim()) {
 
-        alert("Enter Email");
+        alert("Enter Login ID");
 
         return;
 
@@ -194,7 +194,7 @@ function Settings() {
       if (emailExists) {
 
         alert(
-          "Email already exists."
+          "Login ID already exists."
         );
 
         return;
@@ -253,24 +253,11 @@ function Settings() {
       }
 
       if (
-        currentPassword !==
-        currentUser.password
+        newPassword.length < 8
       ) {
 
         alert(
-          "Current Password Incorrect."
-        );
-
-        return;
-
-      }
-
-      if (
-        newPassword.length < 4
-      ) {
-
-        alert(
-          "Password minimum 4 characters."
+          "New password must contain at least 8 characters."
         );
 
         return;
@@ -294,7 +281,7 @@ function Settings() {
 
         await changePassword(
 
-          currentUser.id,
+          currentPassword,
 
           newPassword
 
@@ -314,11 +301,16 @@ function Settings() {
 
       } catch (err) {
 
-        console.log(err);
-
-        alert(
-          "Failed to Update Password."
-        );
+        const messages = {
+          "auth/invalid-credential": "Current password is incorrect.",
+          "auth/wrong-password": "Current password is incorrect.",
+          "auth/weak-password": "Choose a stronger password.",
+          "auth/password-does-not-meet-requirements": "The new password does not meet the Firebase password policy.",
+          "auth/too-many-requests": "Too many attempts. Try again later.",
+          "auth/requires-recent-login": "Sign in again and retry.",
+          "auth/network-request-failed": "Check your internet connection and try again.",
+        };
+        alert(messages[err?.code] || "Password update failed. Sign in again and retry.");
 
       }
 
@@ -417,14 +409,16 @@ function Settings() {
           />
 
           <input
-            type="email"
-            placeholder="Email"
+            type="text"
+            placeholder="Login ID"
+            readOnly
             value={email}
             onChange={(e) =>
               setEmail(e.target.value)
             }
           />
 
+          <p>Login ID is managed in Admin Management.</p>
           <input
             type="text"
             placeholder="Phone Number"
@@ -475,7 +469,7 @@ function Settings() {
 
           <input
             type="password"
-            placeholder="New Password"
+            placeholder="New Password (minimum 8 characters)"
             value={newPassword}
             onChange={(e) =>
               setNewPassword(

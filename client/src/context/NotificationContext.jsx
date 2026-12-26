@@ -5,21 +5,25 @@ import {
   useEffect,
 } from "react";
 
+import {useAuth} from "./AuthContext";
+
 const NotificationContext = createContext();
 
 export function NotificationProvider({ children }) {
+  const {currentUser}=useAuth();
+  const storageKey=currentUser?.id==="Auto-ID"?"notifications":"notifications:"+currentUser?.id;
   const [notifications, setNotifications] = useState(() => {
-    const saved = localStorage.getItem("notifications");
+    const saved = localStorage.getItem(storageKey);
 
     return saved ? JSON.parse(saved) : [];
   });
 
   useEffect(() => {
     localStorage.setItem(
-      "notifications",
+      storageKey,
       JSON.stringify(notifications)
     );
-  }, [notifications]);
+  }, [notifications,storageKey]);
 
   // ============================
   // ADD / UPDATE NOTIFICATION
@@ -107,7 +111,7 @@ export function NotificationProvider({ children }) {
     setNotifications([]);
 
     localStorage.removeItem(
-      "notifications"
+      storageKey
     );
   };
   

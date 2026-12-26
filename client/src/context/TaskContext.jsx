@@ -5,20 +5,24 @@ import {
   useState,
 } from "react";
 
+import {useAuth} from "./AuthContext";
+
 const TaskContext = createContext();
 
 export const TaskProvider = ({ children }) => {
+  const {currentUser}=useAuth();
+  const storageKey=currentUser?.id==="Auto-ID"?"tasks":"tasks:"+currentUser?.id;
   const [tasks, setTasks] = useState(() => {
-    const saved = localStorage.getItem("tasks");
+    const saved = localStorage.getItem(storageKey);
     return saved ? JSON.parse(saved) : [];
   });
 
   useEffect(() => {
     localStorage.setItem(
-      "tasks",
+      storageKey,
       JSON.stringify(tasks)
     );
-  }, [tasks]);
+  }, [tasks,storageKey]);
 
   // ===========================
   // Add Task

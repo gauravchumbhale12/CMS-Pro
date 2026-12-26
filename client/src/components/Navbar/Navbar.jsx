@@ -72,9 +72,8 @@ export default function Navbar() {
     }
   }
 
-  function handleLogout() {
-    logout();
-    navigate("/");
+  async function handleLogout() {
+    try { await logout(); navigate("/"); } catch { alert("Logout failed. Please try again."); }
   }
   const count = notifications.length;
   const clock = time.toLocaleTimeString("en-IN", {

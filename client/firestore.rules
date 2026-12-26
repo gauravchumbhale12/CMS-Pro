@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function linkedId() {
+      return get(/databases/$(database)/documents/authusers/$(request.auth.uid)).data.adminId;
+    }
+    // Read the trusted link and admin record once per authorization branch.
+    function actor() {
+      let id = linkedId();
+      let account = get(/databases/$(database)/documents/admins/$(id)).data;
+      return {
+        "id": id,
+        "active": id is string && account.status == "Active" &&
+          account.role in ["Super Admin","Admin","Manager"] && !("password" in account),
+        "super": account.role == "Super Admin",
+        "p": account.get("permissions",{})
+      };
+    }
+    function isSuper(a) { return a.active && a.super; }
+    function enabled(a,group) { return a.p.get(group,false) == true; }
+    function detail(a,key) {
+      return a.p.get("detail",{}).get(key,false) == true ||
+        (!("detail" in a.p) && enabled(a,"projects") &&
+          key in ["projects_sheet","work_add","work_edit","work_delete","work_toggle","work_remark"]);
+    }
+    function projectRight(a,key) { return enabled(a,"projects") && detail(a,"projects_"+key); }
+    function workRight(a,key) { return enabled(a,"projects") && detail(a,"projects_sheet") && detail(a,"work_"+key); }
+    function projectView(a) { return enabled(a,"projects") || enabled(a,"reports"); }
+    function owned(a,data) { return data.assignedTo == a.id; }
+    function parentOwned(a,id) {
+      return id is string && get(/databases/$(database)/documents/projects/$(id)).data.assignedTo == a.id;
+    }
+    function eligible(id) {
+      let target = get(/databases/$(database)/documents/admins/$(id)).data;
+      return target.status == "Active" && !("password" in target) &&
+        (target.role == "Super Admin" || target.get("permissions",{}).get("projects",false) == true);
+    }
+    function mayListAdmins(a) {
+      return a.active && (a.super || projectRight(a,"assign"));
+    }
+    function mayGetAdmin(a) {
+      return a.active && (a.super || (projectRight(a,"assign") && !("password" in resource.data)));
+    }
+    function mayUpdateAdmin(a,id) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return a.active && ((a.super && !("password" in request.resource.data) &&
+        changed.hasOnly(["status","permissions","name","phone","company","photo"]) &&
+        (resource.data.role!="Super Admin" || request.resource.data.status=="Active")) ||
+        (id==a.id && changed.hasOnly(["photo"])));
+    }
+    function projectRead(a) {
+      return a.active && (a.super || (projectView(a) && owned(a,resource.data)));
+    }
+    function projectCreate(a) {
+      let target = request.resource.data.get("assignedTo",null);
+      return a.active && (a.super || (projectRight(a,"create") &&
+        (target==a.id || (projectRight(a,"assign") && (target==null || (target is string && eligible(target)))))));
+    }
+    function canReassign(a) {
+      let target = request.resource.data.assignedTo;
+      return request.resource.data.assignedBy == a.id && request.resource.data.assignedAt == request.time &&
+        ((target==null && projectRight(a,"remove")) ||
+          (target is string && projectRight(a,"assign") && eligible(target)));
+    }
+    function projectUpdate(a) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let edits = ["projectId","name","client","status","start","end","priority","progress","projectType","defaultWorksCreated"];
+      let assigns = ["assignedTo","assignedBy","assignedAt"];
+      return a.active && (a.super || (owned(a,resource.data) &&
+        ((changed.hasOnly(edits) && projectRight(a,"edit")) ||
+         (changed.hasOnly(assigns) && canReassign(a)) ||
+         (changed.hasOnly(["projectId","name","client","status","start","end","priority","progress","projectType","defaultWorksCreated","assignedTo","assignedBy","assignedAt"]) && changed.hasAny(assigns) &&
+          projectRight(a,"edit") && canReassign(a)))));
+    }
+    function projectDelete(a,id) {
+      return a.active && (a.super || (owned(a,resource.data) && projectRight(a,"delete") &&
+        getAfter(/databases/$(database)/documents/deletedProjects/$(id)).data.project==resource.data));
+    }
+    function trashGet(a,id) {
+      return a.active && (a.super || (projectRight(a,"delete") && parentOwned(a,id)));
+    }
+    function trashCreate(a,id) {
+      return a.active && (a.super || (projectRight(a,"delete") && parentOwned(a,id) &&
+        request.resource.data.keys().hasOnly(["project","deletedAt","deletedBy"]) &&
+        request.resource.data.project==get(/databases/$(database)/documents/projects/$(id)).data &&
+        request.resource.data.deletedAt==request.time &&
+        !existsAfter(/databases/$(database)/documents/projects/$(id))));
+    }
+    function workRead(a) {
+      return a.active && (a.super || (projectView(a) && parentOwned(a,resource.data.projectId)));
+    }
+    function initialWork(a,data) {
+      let pid = data.projectId;
+      return pid is string && data.isCustom==false && data.checked==false &&
+        data.status=="Pending" && data.remark=="" &&
+        data.keys().hasOnly(["projectId","section","title","status","checked","remark","isCustom","createdAt"]) &&
+        !exists(/databases/$(database)/documents/projects/$(pid)) &&
+        existsAfter(/databases/$(database)/documents/projects/$(pid)) &&
+        (getAfter(/databases/$(database)/documents/projects/$(pid)).data.assignedTo==a.id || projectRight(a,"assign"));
+    }
+    function workCreate(a) {
+      let data = request.resource.data;
+      return a.active && (a.super ||
+        (workRight(a,"add") && parentOwned(a,data.projectId) && data.get("deleted",false)==false) ||
+        (projectRight(a,"create") && initialWork(a,data)));
+    }
+    function workUpdate(a) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return a.active && (a.super || (parentOwned(a,resource.data.projectId) && !resource.data.get("deleted",false) &&
+        ((changed.hasOnly(["title","description","templateWorkId"]) && workRight(a,"edit")) ||
+         (changed.hasOnly(["checked","status"]) && workRight(a,"toggle")) ||
+         (changed.hasOnly(["remark"]) && workRight(a,"remark")) ||
+         (changed.hasOnly(["deleted","deletedAt"]) && request.resource.data.get("deleted",false)==true && workRight(a,"delete")))));
+    }
+    match /authusers/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+    match /loginNames/{name} { allow read, write: if false; }
+    match /admins/{id} {
+      // Own inactive profile can still be read to show that access was revoked.
+      allow get: if signed() && ((linkedId()==id && !("password" in resource.data)) || mayGetAdmin(actor()));
+      allow list: if signed() && mayListAdmins(actor());
+      allow create, delete: if false;
+      allow update: if signed() && mayUpdateAdmin(actor(),id);
+    }
+    match /projects/{id} {
+      allow read: if signed() && projectRead(actor());
+      allow create: if signed() && projectCreate(actor());
+      allow update: if signed() && projectUpdate(actor());
+      allow delete: if signed() && projectDelete(actor(),id);
+    }
+    match /deletedProjects/{id} {
+      allow get: if signed() && trashGet(actor(),id);
+      allow list, update, delete: if signed() && isSuper(actor());
+      allow create: if signed() && trashCreate(actor(),id);
+    }
+    match /projectWorks/{id} {
+      allow read: if signed() && workRead(actor());
+      allow create: if signed() && workCreate(actor());
+      allow update: if signed() && workUpdate(actor());
+      allow delete: if signed() && isSuper(actor());
+    }
+    match /projectSubWorks/{id} { allow read, write: if signed() && isSuper(actor()); }
+    match /templateSections/{id} { allow read, write: if signed() && isSuper(actor()); }
+    match /templatePoints/{id} { allow read, write: if signed() && isSuper(actor()); }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -62,7 +62,7 @@ function Admins() {
             <tr>
               <th>ID</th>
               <th>Name</th>
-              <th>Email</th>
+              <th>Login ID</th>
               <th>Role</th>
               <th>Status</th>
 

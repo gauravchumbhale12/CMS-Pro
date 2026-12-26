@@ -7,18 +7,23 @@ import {
 
 import {
   collection,
-  addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   onSnapshot,
 } from "firebase/firestore";
 
 import { db } from "../firebase/firebase";
 
+import {useAuth} from "./AuthContext";
+import {accountRequest} from "../firebase/adminApi";
+import {can} from "../rights";
+
 const AdminContext = createContext();
 
 export function AdminProvider({ children }) {
+  const {currentUser}=useAuth();
+  const listAllowed=currentUser?.role==="Super Admin"||can(currentUser,"projects","assign");
+  const id=currentUser?.id;
   const [ready,setReady]=useState(false);
   const [admins, setAdmins] = useState([]);
 
@@ -27,10 +32,11 @@ export function AdminProvider({ children }) {
   // =========================
 
   useEffect(() => {
+    if(!id)return;
     const unsubscribe = onSnapshot(
-      collection(db, "admins"),
+      listAllowed?collection(db, "admins"):doc(db,"admins",id),
       (snapshot) => {
-        const list = snapshot.docs.map((doc) => ({
+        const list = (listAllowed?snapshot.docs:[snapshot].filter(d=>d.exists())).map((doc) => ({
           ...doc.data(),
           id: doc.id,
         }));
@@ -40,63 +46,18 @@ export function AdminProvider({ children }) {
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [id,listAllowed]);
 
   // =========================
   // Add Admin
   // =========================
 
-  const addAdmin = async (admin) => {
-    await addDoc(collection(db, "admins"), {
-      name: admin.name,
-      email: admin.email,
-      password: admin.password,
-      role: admin.role,
-      status: admin.status,
-
-      photo: "",
-
-      permissions: admin.permissions || {
-        dashboard: true,
-        projects: false,
-        tasks: false,
-        reports: false,
-        admins: false,
-        settings: false,
-      },
-    });
-  };
-
-  // =========================
-  // Update Admin
-  // =========================
-
-  const updateAdmin = async (admin) => {
-    await updateDoc(doc(db, "admins", admin.id), {
-      name: admin.name,
-      email: admin.email,
-      password: admin.password,
-      role: admin.role,
-      status: admin.status,
-      permissions: admin.permissions,
-    });
-  };
-
-  // =========================
-  // Delete Admin
-  // =========================
-
-  const deleteAdmin = async (id) => {
-    const admin = admins.find((a) => a.id === id);
-
-    if (admin?.role === "Super Admin") {
-      alert("Super Admin cannot be deleted.");
-      return;
-    }
-
-    if (!window.confirm("Delete Admin?")) return;
-
-    await deleteDoc(doc(db, "admins", id));
+  const addAdmin = async admin => accountRequest("save",admin);
+  const updateAdmin = async admin => accountRequest("save",admin);
+  const deleteAdmin = async id => {
+    const admin=admins.find(a=>a.id===id);
+    if(!admin||admin.role==="Super Admin"||!window.confirm("Delete Admin and disable their login?"))return;
+    try{await accountRequest("delete",{id});}catch(e){alert(e.message)}
   };
 
   // =========================
@@ -133,15 +94,6 @@ export function AdminProvider({ children }) {
   // Change Password
   // =========================
 
-  const changePassword = async (
-    id,
-    newPassword
-  ) => {
-    await updateDoc(doc(db, "admins", id), {
-      password: newPassword,
-    });
-  };
-
   // =========================
   // Update Profile
   // =========================
@@ -149,12 +101,12 @@ export function AdminProvider({ children }) {
   const updateProfile = async (
     id,
     name,
-    email,
+    _email,
     extra = {}
   ) => {
+    void _email;
     await updateDoc(doc(db, "admins", id), {
       name,
-      email,
       ...extra,
     });
   };
@@ -187,7 +139,6 @@ export function AdminProvider({ children }) {
 
         updatePermissions,
 
-        changePassword,
 
         updateProfile,
 

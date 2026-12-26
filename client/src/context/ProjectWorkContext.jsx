@@ -1,4 +1,5 @@
 import {allowedProjectSection, visibleProjectWorks, isInsertProject, INSERT_DEFAULT_WORKS, insertSectionName} from "../config/projectTypes";
+import {DEFAULT_PROJECT_WORKS,createDefaultWorkId} from "../config/defaultProjectWorks";
 import {can} from "../rights";
 import { useProject } from "./ProjectContext";
 import { useAuth } from "./AuthContext";
@@ -29,119 +30,14 @@ const ProjectWorkContext = createContext();
    DEFAULT PROJECT WORKS
 ===================================================== */
 
-const DEFAULT_PROJECT_WORKS = {
-  "Final Die Design Data": [
-    "received",
-  ],
 
-  "Mould Base Data": [
-    "RFQ DATA",
-    "RM ORDER DATA",
-    "FINAL MFG DATA",
-  ],
-
-  "BOM": [
-    "DONE",
-  ],
-
-  "Cylinders": [
-    "DONE",
-  ],
-
-  "2D DWG": [
-    "fd insert",
-    "md insert",
-    "side cores",
-    "loose pice",
-  ],
-
-  "Core Pins": [
-    "2d dwg",
-    "spacer 2d dwg",
-  ],
-
-  "P20 Parts": [
-    "2d drawing",
-  ],
-
-  "H13 Parts": [
-    "2d drawing",
-  ],
-
-  "Coupler Order": [
-    "2d drawing",
-  ],
-
-  "Cooling Item": [
-    "2d drawing",
-  ],
-
-  "Ejector Pins": [
-    "sizeing order",
-  ],
-
-  "Allen Bolts": [
-    "sizing orders",
-    "springs",
-  ],
-
-  "Electrodes": [
-    "fd insert",
-    "md insert",
-    "side cores",
-    "loose inserts",
-    "ejector pins",
-    "core pins",
-  ],
-
-  "Wirecut Data": [
-    "fd insert",
-    "md insert",
-    "side core",
-    "loose inserts",
-  ],
-
-  "Name Plates": [
-    "order",
-  ],
-};
 
 
 /* =====================================================
    PROVIDER
 ===================================================== */
 
-  const createDefaultWorkId = (
-    projectId,
-    section,
-    title
-  ) => {
 
-    const projectKey =
-      encodeURIComponent(
-        String(projectId)
-          .trim()
-      );
-
-    const sectionKey =
-      encodeURIComponent(
-        String(section)
-          .trim()
-          .toLowerCase()
-      );
-
-    const titleKey =
-      encodeURIComponent(
-        String(title)
-          .trim()
-          .toLowerCase()
-      );
-
-    return (
-      `default__${projectKey}__${sectionKey}__${titleKey}`
-    );
-
-  };
 
   // A display title is editable. A template slot is identified by its
   // original document ID, even if the user changed its name or status.
@@ -199,6 +95,7 @@ export function ProjectWorkProvider({ children }) {
 
   const { projects } = useProject();
   const { currentUser } = useAuth();
+  const batchSize=isSuper(currentUser)?10:1;
   const scope = JSON.stringify(projects.map(p=>String(p.id)).sort());
   const [feed,setFeed] = useState(null);
   const rawWorks = feed?.scope === scope ? feed.rows : [];
@@ -209,10 +106,10 @@ export function ProjectWorkProvider({ children }) {
     const ids = JSON.parse(scope);
     const parts = new Map();
     const errors = new Map();
-    const publish = () => setFeed({scope, rows:[...parts.values()].flat().sort((a,b)=>a.createdAt-b.createdAt), ready:parts.size + errors.size === Math.ceil(ids.length/10), error:errors.size ? "Some project works could not be loaded." : ""});
+    const publish = () => setFeed({scope, rows:[...parts.values()].flat().sort((a,b)=>a.createdAt-b.createdAt), ready:parts.size + errors.size === Math.ceil(ids.length/batchSize), error:errors.size ? "Some project works could not be loaded." : ""});
     const stops = [];
-    for (let i=0; i<ids.length; i+=10) {
-      const q = query(collection(db,"projectWorks"),where("projectId","in",ids.slice(i,i+10)));
+    for (let i=0; i<ids.length; i+=batchSize) {
+      const q = query(collection(db,"projectWorks"),batchSize===1?where("projectId","==",ids[i]):where("projectId","in",ids.slice(i,i+batchSize)));
       stops.push(onSnapshot(q, snap => {
         // Exclude tombstones from every active work consumer (sheet, reports, dashboard).
         parts.set(i,snap.docs.map(item=>({...item.data(),id:item.id})).filter(row=>row.deleted !== true));
@@ -226,7 +123,7 @@ export function ProjectWorkProvider({ children }) {
       }));
     }
     return () => stops.forEach(stop=>stop());
-  },[scope]);
+  },[scope,batchSize]);
 
   const canUse = pid => projects.some(p=>String(p.id)===String(pid));
   const checkWork = (id,key) => {

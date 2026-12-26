@@ -7,6 +7,7 @@ import Navbar from "../../components/Navbar/Navbar";
 import {useProject} from "../../context/ProjectContext";
 import {useProjectWork} from "../../context/ProjectWorkContext";
 import {useAuth} from "../../context/AuthContext";
+import {isSuper} from "../../assignment/assignment";
 import {can} from "../../rights";
 import {completed,filterWorks,percent,summarize} from "./workRegister";
 import WorkDialog from "./WorkDialog";
@@ -30,6 +31,7 @@ function Register({id}){
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(null);
   const [error,setError]=useState("");
+  const superAdmin=isSuper(currentUser);
   const [seed,setSeed]=useState("loading");
   const [pending,setPending]=useState({});
   const [drafts,setDrafts]=useState({});
@@ -38,13 +40,13 @@ function Register({id}){
   const tableRef=useRef(null);
   const retryRef=useRef(null);
   useEffect(()=>{
-    if(!project?.id||!allowed)return;
+    if(!project?.id||!allowed||!superAdmin)return;
     let active=true;
     ensureDefaultWorks(project.id,project.projectType).then(()=>{if(active)setSeed("ready")}).catch(e=>{
       if(active){setSeed("error");setError(e?.message||"Could not initialize works.")}
     });
     return ()=>{active=false};
-  },[project?.id,project?.projectType,ensureDefaultWorks,allowed]);
+  },[project?.id,project?.projectType,ensureDefaultWorks,allowed,superAdmin]);
   useEffect(()=>{
     const guard=e=>{if(draftRef.current.size){e.preventDefault();e.returnValue="";}};
     window.addEventListener("beforeunload",guard);
@@ -58,7 +60,7 @@ function Register({id}){
   const active=groups.find(g=>g.name===section);
   const sectionTotal=active?.total??works.length;
   const sectionDone=active?.done??done;
-  const ready=worksReady!==false&&seed!=="loading";
+  const ready=worksReady!==false&&(!superAdmin||seed!=="loading");
   const allowRemark=allow("remark");
 
   function changeRemark(work,value){

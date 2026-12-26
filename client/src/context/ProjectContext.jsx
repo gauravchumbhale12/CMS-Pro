@@ -1,4 +1,5 @@
-import {allowedProjectSection, isInsertProject, INSERT_WORK_TITLES} from "../config/projectTypes";
+import {DEFAULT_PROJECT_WORKS,createDefaultWorkId} from "../config/defaultProjectWorks";
+import {allowedProjectSection, isInsertProject, INSERT_WORK_TITLES, INSERT_DEFAULT_WORKS} from "../config/projectTypes";
 import {can} from "../rights";
 import { useAuth } from "./AuthContext";
 import { useAdmin } from "./AdminContext";
@@ -483,6 +484,23 @@ export const ProjectProvider = ({
 
       const target = !isSuper(actor)&&!can(actor,"projects","assign") ? actor.id : project.assignedTo || null;
       const projectCollection = collection(db, "projects");
+      // Normal admins create the project and its initial document-ID works in
+      // one atomic batch. The Rules only allow default seeding on new parents.
+      if(!isSuper(actor)){
+        const ref=doc(projectCollection);
+        const batch=writeBatch(db);
+        batch.set(ref,{...projectData,assignedTo:target,assignedBy:actor.id,assignedAt:serverTimestamp(),defaultWorksCreated:true});
+        const defaults=isInsertProject(projectData.projectType)?INSERT_DEFAULT_WORKS:DEFAULT_PROJECT_WORKS;
+        for(const [section,titles] of Object.entries(defaults)){
+          for(const title of titles){
+            const id=createDefaultWorkId(ref.id,section,title);
+            batch.set(doc(db,"projectWorks",id),{projectId:ref.id,section,title,checked:false,status:"Pending",remark:"",isCustom:false,createdAt:Date.now()});
+          }
+        }
+        await batch.commit();
+        return true;
+      }
+
       let projectRef;
       if (!target) {
         projectRef = await addDoc(projectCollection, { ...projectData, assignedTo: null });

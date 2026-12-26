@@ -1,0 +1,50 @@
+import {readFileSync} from "node:fs";
+import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
+import {collection,doc,query,where,getDocs,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp} from "firebase/firestore";
+const env=await initializeTestEnvironment({projectId:"demo-cms-pro",firestore:{rules:readFileSync("firestore.rules","utf8"),host:"127.0.0.1",port:8089}});
+try{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  const set=(path,data)=>setDoc(doc(db,path),data);
+  await Promise.all([
+   set("admins/g",{name:"GAURAV",role:"Super Admin",status:"Active"}),
+   set("admins/s",{name:"SANTOSH",role:"Admin",status:"Active",permissions:{dashboard:true,projects:true,detail:{projects_sheet:true,work_toggle:true,work_remark:true,projects_create:true}}}),
+   set("authusers/gUid",{adminId:"g"}),set("authusers/sUid",{adminId:"s"}),
+   set("projects/p1",{assignedTo:"s",name:"Assigned"}),set("projects/p2",{assignedTo:"g",name:"Private"}),
+   set("projectWorks/w1",{projectId:"p1",checked:false,status:"Pending",remark:""}),
+   set("projectWorks/w2",{projectId:"p2",checked:false,status:"Pending",remark:""})
+  ]);
+ });
+ const a=env.authenticatedContext("sUid").firestore(), g=env.authenticatedContext("gUid").firestore(), stranger=env.authenticatedContext("other").firestore(), anon=env.unauthenticatedContext().firestore();
+ console.log("CHECK: allowed and denied project reads");
+ await assertSucceeds(getDocs(collection(g,"projects")));
+ await assertSucceeds(getDoc(doc(a,"admins/s")));
+ await assertSucceeds(getDocs(query(collection(a,"projects"),where("assignedTo","==","s"))));
+ await assertSucceeds(getDocs(query(collection(a,"projectWorks"),where("projectId","==","p1"))));
+ await assertFails(getDocs(collection(a,"projects")));
+ await assertFails(getDoc(doc(a,"projects/p2")));
+ await assertFails(getDocs(query(collection(a,"projectWorks"),where("projectId","==","p2"))));
+ await assertFails(getDoc(doc(anon,"projects/p1")));
+ await assertFails(getDoc(doc(stranger,"projects/p1")));
+ await assertFails(setDoc(doc(stranger,"authusers/other"),{adminId:"g"}));
+ await assertFails(updateDoc(doc(a,"admins/s"),{role:"Super Admin"}));
+ await assertFails(getDocs(collection(a,"admins")));
+ console.log("CHECK: toggle and remark allowed; forbidden work edits denied");
+ await assertSucceeds(updateDoc(doc(a,"projectWorks/w1"),{checked:true,status:"Completed"}));
+ await assertSucceeds(updateDoc(doc(a,"projectWorks/w1"),{remark:"test"}));
+ await assertFails(updateDoc(doc(a,"projectWorks/w1"),{projectId:"p2"}));
+ await assertFails(updateDoc(doc(a,"projectWorks/w2"),{checked:true}));
+ await assertFails(updateDoc(doc(a,"projectWorks/w1"),{title:"Not permitted"}));
+ await assertFails(deleteDoc(doc(a,"projects/p1")));
+ await assertFails(setDoc(doc(a,"projects/p3"),{assignedTo:"g",name:"No assignment permission"}));
+ console.log("CHECK: atomic new project plus 30 default work records");
+ const batch=writeBatch(a);
+ batch.set(doc(a,"projects/new"),{assignedTo:"s",name:"New",assignedBy:"s",assignedAt:serverTimestamp(),defaultWorksCreated:true});
+ for(let i=0;i<30;i++)batch.set(doc(a,"projectWorks/default"+i),{projectId:"new",section:"BOM",title:"Test "+i,checked:false,status:"Pending",remark:"",isCustom:false,createdAt:Date.now()});
+ await assertSucceeds(batch.commit());
+ console.log("CHECK: inactive admin access blocked");
+ await assertSucceeds(updateDoc(doc(g,"admins/s"),{status:"Inactive"}));
+ await assertFails(getDoc(doc(a,"projects/p1")));
+ console.log("PASS: assigned projects, work permissions, new project seeding, disabled account, anonymous access and privilege escalation checks");
+} finally { await env.cleanup(); }

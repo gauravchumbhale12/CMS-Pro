@@ -18,13 +18,18 @@ import {
 
 import { db } from "../firebase/firebase";
 
+import {useAuth} from "./AuthContext";
+
 const SubWorkContext = createContext();
 
 export function SubWorkProvider({ children }) {
 
+  const {currentUser}=useAuth();
+  const superAdmin=currentUser?.role==="Super Admin";
   const [subWorks, setSubWorks] = useState([]);
 
   useEffect(() => {
+    if(!superAdmin)return;
 
     const q = query(
       collection(db, "projectSubWorks"),
@@ -44,7 +49,7 @@ export function SubWorkProvider({ children }) {
 
     return () => unsubscribe();
 
-  }, []);
+  }, [superAdmin]);
 
   const addSubWork = async (data) => {
 

@@ -20,17 +20,18 @@ export default function AdminDialog({admin,save,close}){
    e.preventDefault();
    if(busy)return;
    const f=new FormData(e.currentTarget);
-   const name=e.currentTarget.querySelector('[data-admin-field="name"]').value.trim(),email=e.currentTarget.querySelector('[data-admin-field="email"]').value.trim(),password=f.get("password").trim();
-   if(!name||!email||(!admin&&!password))return setError("Complete all required fields.");
+   const name=e.currentTarget.querySelector('[data-admin-field="name"]').value.trim(),email=e.currentTarget.querySelector('[data-admin-field="email"]').value.trim();
+   if(!name||!email)return setError("Complete all required fields.");
+   if(!/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(email))return setError("Enter a valid Login ID (3–40 characters).");
    if(admins.some(a=>a.id!==admin?.id&&a.email?.trim().toLowerCase()===email.toLowerCase()))return setError("Login already exists.");
    if(!locked && role==="Super Admin"&&!window.confirm("Grant full Super Admin access?"))return;
    const live=admin && admins.find(a=>a.id===admin.id);
    if(admin && (!live || live.role!==admin.role || JSON.stringify(live.permissions)!==JSON.stringify(admin.permissions)))return setError("Access changed. Reopen this account.");
    setBusy(true);
    try{
-    await save({...live,name,email,password:password||live?.password,role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:fixedNavigation(p)});
+    await save({id:live?.id,name,email,password:String(f.get("password")||""),role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:fixedNavigation(p)});
     close();
-   }catch{setError("Could not save. Check your connection and try again.");setBusy(false)}
+   }catch(e){setError(e.message||"Could not save. Check your connection and try again.");setBusy(false)}
  }
  return createPortal(<dialog ref={ref} className="cms-new pa-admin" aria-labelledby="pa-title" onCancel={e=>{e.preventDefault();if(!busy)close()}} onClick={e=>{if(e.target===e.currentTarget&&!busy)close()}}>
  <form autoComplete="off" onSubmit={submit}>
@@ -39,8 +40,9 @@ export default function AdminDialog({admin,save,close}){
  <button type="button" className="cn-close" aria-label="Close" disabled={busy} onClick={close}>×</button></header>
  <fieldset disabled={busy}>
  <label>Full name<input autoComplete="off" required data-admin-field="name" defaultValue={admin?.name} placeholder="Full name"/></label>
- <label>Email / Login<input autoComplete="off" required data-admin-field="email" defaultValue={admin?.email} placeholder="Email or username"/></label>
- <label className="cn-wide">{admin?"New password (optional)":"Password"}<input name="password" type="password" autoComplete="new-password" placeholder={admin?"Leave blank to keep current password":"Enter password"} required={!admin}/></label>
+ <label>Login ID<input autoComplete="off" required data-admin-field="email" defaultValue={admin?.loginId||admin?.email} placeholder="e.g. santosh"/></label>
+ {!locked&&<label className="cn-wide">Password<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!admin} placeholder={admin?"Set or reset password (optional)":"Minimum 8 characters"}/></label>}
+ {locked&&<p className="cn-wide">To change your own password, use Settings → Security → Update Password.</p>}
  <label>Role<select value={role} disabled={locked} onChange={e=>setRole(e.target.value)}><option>Admin</option><option>Manager</option><option>Super Admin</option></select></label>
  <label>Status<select name="status" disabled={locked} defaultValue={locked?"Active":admin?.status||"Active"}><option>Active</option><option>Inactive</option></select></label>
  {role==="Super Admin"?<p className="cn-wide">Full access to all pages and actions.</p>:<AccessPanel value={p} change={setP}/>}

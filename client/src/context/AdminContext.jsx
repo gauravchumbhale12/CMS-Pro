@@ -149,11 +149,13 @@ export function AdminProvider({ children }) {
   const updateProfile = async (
     id,
     name,
-    email
+    email,
+    extra = {}
   ) => {
     await updateDoc(doc(db, "admins", id), {
       name,
       email,
+      ...extra,
     });
   };
 

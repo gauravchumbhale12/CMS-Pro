@@ -7,7 +7,7 @@ import {
 
 import {
   collection,
-  addDoc,
+  runTransaction,
   deleteDoc,
   doc,
   onSnapshot,
@@ -48,7 +48,13 @@ export function SubWorkProvider({ children }) {
 
   const addSubWork = async (data) => {
 
-    await addDoc(collection(db, "projectSubWorks"), {
+    const child = doc(collection(db,"projectSubWorks"));
+    await runTransaction(db,async tx=>{
+      const work = await tx.get(doc(db,"projectWorks",String(data.workId)));
+      if(!work.exists() || work.data().deleted===true) throw Error("Work no longer available.");
+      const parent = await tx.get(doc(db,"projects",String(work.data().projectId)));
+      if(!parent.exists()) throw Error("Project no longer available.");
+      tx.set(child,{
 
       workId: data.workId,
 
@@ -57,7 +63,7 @@ export function SubWorkProvider({ children }) {
       checked: false,
 
       createdAt: Date.now(),
-
+      });
     });
 
   };

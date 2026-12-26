@@ -174,6 +174,8 @@ function Sidebar() {
 
         )}
 
+      </nav>
+      <div className="sidebar-settings">
         {/* SETTINGS */}
 
         {permissions.settings && (
@@ -193,7 +195,7 @@ function Sidebar() {
 
         )}
 
-      </nav>
+      </div>
 
     </aside>
 

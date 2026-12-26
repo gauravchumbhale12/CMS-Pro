@@ -841,7 +841,7 @@ export const ProjectProvider = ({
 
     if (
       !window.confirm(
-        "Delete Project?"
+        "Move this project to Recycle Bin? You can restore it from Settings."
       )
     ) {
 
@@ -885,58 +885,14 @@ export const ProjectProvider = ({
         const who=(await tx.get(doc(db,"admins",actor.id))).data();
         const live=(await tx.get(ref)).data();
         if(!live||!can(who,"projects","delete")||(!isSuper(who)&&live.assignedTo!==actor.id))throw Error("Delete access changed.");
+        const trash = doc(db,"deletedProjects",String(id));
+        const archived = await tx.get(trash);
+        if (archived.exists()) throw Error("A recovery record already exists.");
+        tx.set(trash,{project:live,deletedAt:serverTimestamp(),deletedBy:who.name || actor.id});
         tx.delete(ref);
       });
 
-      if (project) {
-
-        const projectId = project.id;
-
-
-        const q =
-          query(
-            collection(
-              db,
-              "projectWorks"
-            ),
-
-            where(
-              "projectId",
-              "==",
-              projectId
-            )
-          );
-
-
-        const snapshot =
-          await getDocs(q);
-
-
-        if (
-          !snapshot.empty
-        ) {
-
-          const batch =
-            writeBatch(db);
-
-
-          snapshot.docs.forEach(
-            (workDoc) => {
-
-              batch.delete(
-                workDoc.ref
-              );
-
-            }
-          );
-
-
-          await batch.commit();
-
-        }
-
-      }
-
+      // Keep projectWorks and their original IDs intact for recovery.
 
       console.log(
         "✅ Project Deleted Successfully"

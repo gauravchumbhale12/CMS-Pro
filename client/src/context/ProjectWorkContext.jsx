@@ -12,7 +12,6 @@ import {
 
 import {
   collection,
-  addDoc,
   getDocs,
   where,
   doc,
@@ -182,6 +181,8 @@ const DEFAULT_PROJECT_WORKS = {
     // Another tab may have created or edited a row after the query.
     // Read every candidate before any write; never replace an existing row.
     await runTransaction(db, async tx => {
+      const parent = await tx.get(doc(db,"projects",String(projectId)));
+      if(!parent.exists()) throw Error("Project no longer available.");
       const checks = await Promise.all(missing.map(row => tx.get(row.ref)));
       const now = Date.now();
       missing.forEach(({ref, section, title}, index) => {
@@ -253,9 +254,11 @@ export function ProjectWorkProvider({ children }) {
       throw Error("This section is not available for an INSERTS project.");
     }
 
-    await addDoc(
-      collection(db, "projectWorks"),
-      {
+    const ref = doc(collection(db,"projectWorks"));
+    await runTransaction(db,async tx=>{
+      const parent = await tx.get(doc(db,"projects",String(work.projectId)));
+      if(!parent.exists()) throw Error("Project no longer available.");
+      tx.set(ref,{
 
         projectId: work.projectId,
 
@@ -275,9 +278,8 @@ export function ProjectWorkProvider({ children }) {
           work.isCustom || false,
 
         createdAt: Date.now(),
-
-      }
-    );
+      });
+    });
 
   };
 

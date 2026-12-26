@@ -72,6 +72,12 @@ export const TaskProvider = ({ children }) => {
     );
   };
 
+  // Permanent project deletion: only remove tasks with this exact work order.
+  const removeProjectTasks = projectId => {
+    if (projectId == null || String(projectId).trim() === "") return;
+    setTasks(prev=>prev.filter(task=>String(task.projectId)!==String(projectId)));
+  };
+
   return (
     <TaskContext.Provider
       value={{
@@ -79,6 +85,7 @@ export const TaskProvider = ({ children }) => {
         addTask,
         updateTask,
         deleteTask,
+        removeProjectTasks,
       }}
     >
       {children}

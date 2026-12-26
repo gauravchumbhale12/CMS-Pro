@@ -282,3 +282,6 @@
         width: 65px;
     }
 }
+
+.sidebar-settings { margin-top:auto; padding-top:12px; padding-bottom:12px; flex-shrink:0; }
+.sidebar-settings .menu { border-top:1px solid #29364a; }

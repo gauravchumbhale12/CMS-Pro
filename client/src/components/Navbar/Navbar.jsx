@@ -5,11 +5,13 @@ import { useNotification } from "../../context/NotificationContext";
 import { useAuth } from "../../context/AuthContext";
 import { useAdmin } from "../../context/AdminContext";
 import Sidebar from "../Sidebar/Sidebar";
+import PinChangeDialog from "./PinChangeDialog";
 import { useNavigate } from "react-router-dom";
 
 export default function Navbar() {
   const [time, setTime] = useState(() => new Date());
   const [showPanel, setShowPanel] = useState(false);
+  const [pinOpen,setPinOpen]=useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const notificationRef = useRef(null);
@@ -115,6 +117,7 @@ export default function Navbar() {
         <div className="profile-text">
           <h4 title={currentUser?.name || "Guest"}>{currentUser?.name || "Guest"}</h4>
           <p>{currentUser?.role || ""}</p>
+          {currentUser?.role!=="Super Admin"&&<button type="button" className="cms-change-pin" onClick={()=>setPinOpen(true)}>Change PIN</button>}
         </div>
       </div>
       <div className="notification-box" ref={notificationRef}>
@@ -143,5 +146,6 @@ export default function Navbar() {
         <FiLogOut aria-hidden="true"/><span>Logout</span>
       </button>
     </div>
+    {pinOpen&&<PinChangeDialog close={()=>setPinOpen(false)}/>}
   </header>;
 }

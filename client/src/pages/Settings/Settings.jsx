@@ -253,11 +253,11 @@ function Settings() {
       }
 
       if (
-        newPassword.length < 8
+        !/^\d{6}$/.test(newPassword)
       ) {
 
         alert(
-          "New password must contain at least 8 characters."
+          "Enter exactly 6 digits for your new PIN."
         );
 
         return;
@@ -290,7 +290,7 @@ function Settings() {
         refreshCurrentUser();
 
         alert(
-          "Password Updated Successfully."
+          "PIN updated. This browser is activated for 30 days."
         );
 
         setCurrentPassword("");
@@ -310,7 +310,7 @@ function Settings() {
           "auth/requires-recent-login": "Sign in again and retry.",
           "auth/network-request-failed": "Check your internet connection and try again.",
         };
-        alert(messages[err?.code] || "Password update failed. Sign in again and retry.");
+        alert(messages[err?.code] || err.message || "PIN update failed. Sign in again and retry.");
 
       }
 
@@ -458,7 +458,7 @@ function Settings() {
 
           <input
             type="password"
-            placeholder="Current Password"
+            placeholder={currentUser?.recoveryLogin||!currentUser?.pinVersion?"Existing Firebase Password":"Current PIN"}
             value={currentPassword}
             onChange={(e) =>
               setCurrentPassword(
@@ -469,7 +469,7 @@ function Settings() {
 
           <input
             type="password"
-            placeholder="New Password (minimum 8 characters)"
+            placeholder="New 6-digit PIN" inputMode="numeric" maxLength={6}
             value={newPassword}
             onChange={(e) =>
               setNewPassword(
@@ -480,7 +480,7 @@ function Settings() {
 
           <input
             type="password"
-            placeholder="Confirm Password"
+            placeholder="Confirm PIN" inputMode="numeric" maxLength={6}
             value={confirmPassword}
             onChange={(e) =>
               setConfirmPassword(
@@ -493,7 +493,7 @@ function Settings() {
             className="save-btn"
             onClick={handlePasswordChange}
           >
-            Update Password
+            Set / Update PIN
           </button>
 
         </div>

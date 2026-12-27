@@ -486,3 +486,5 @@ body{
 }
 
 }
+.cms-login-link { background:transparent;border:0;padding:3px 0;color:#93c5fd;font-size:12px;cursor:pointer;text-decoration:underline; }
+.cms-login-link:disabled { opacity:.6;cursor:wait; }

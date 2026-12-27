@@ -43,8 +43,25 @@ try{
  batch.set(doc(a,"projects/new"),{assignedTo:"s",name:"New",assignedBy:"s",assignedAt:serverTimestamp(),defaultWorksCreated:true});
  for(let i=0;i<30;i++)batch.set(doc(a,"projectWorks/default"+i),{projectId:"new",section:"BOM",title:"Test "+i,checked:false,status:"Pending",remark:"",isCustom:false,createdAt:Date.now()});
  await assertSucceeds(batch.commit());
+ console.log("CHECK: PIN phase migration, stale session, credential privacy");
+ await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   await updateDoc(doc(db,"admins/s"),{pinVersion:"v2",pinRecovery:false});
+   await setDoc(doc(db,"pinCredentials/s"),{hash:"server-only"});
+ });
+ const old=env.authenticatedContext("sUid",{firebase:{sign_in_provider:"custom"},cmsPinVersion:"v1"}).firestore();
+ const pin=env.authenticatedContext("sUid",{firebase:{sign_in_provider:"custom"},cmsPinVersion:"v2"}).firestore();
+ const password=env.authenticatedContext("sUid",{firebase:{sign_in_provider:"password"}}).firestore();
+ await assertFails(getDoc(doc(old,"projects/p1")));
+ await assertFails(getDoc(doc(password,"projects/p1")));
+ await assertSucceeds(getDoc(doc(pin,"projects/p1")));
+ await assertFails(getDoc(doc(pin,"projects/p2")));
+ await assertFails(getDoc(doc(pin,"pinCredentials/s")));
+ await assertFails(getDoc(doc(g,"pinCredentials/s")));
+ await assertFails(updateDoc(doc(g,"admins/s"),{pinVersion:"v3"}));
+ await assertFails(updateDoc(doc(pin,"admins/s"),{pinRecovery:true}));
  console.log("CHECK: inactive admin access blocked");
  await assertSucceeds(updateDoc(doc(g,"admins/s"),{status:"Inactive"}));
- await assertFails(getDoc(doc(a,"projects/p1")));
+ await assertFails(getDoc(doc(pin,"projects/p1")));
  console.log("PASS: assigned projects, work permissions, new project seeding, disabled account, anonymous access and privilege escalation checks");
 } finally { await env.cleanup(); }

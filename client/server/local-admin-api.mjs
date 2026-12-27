@@ -12,6 +12,7 @@ http.createServer(async(req,res)=>{
   let raw="";
   for await(const chunk of req){raw+=chunk;if(raw.length>30000){res.writeHead(413);return res.end();}}
   req.body=raw;
+  req.localERP=true;
   res.status=code=>{res.statusCode=code;return res};
   res.json=value=>{res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value))};
   await handler(req,res);

@@ -273,3 +273,5 @@
   .cms-navbar .logout-btn{padding:0 10px}
 }
 @media(prefers-reduced-motion:reduce){.cms-navbar button{transition:none}}
+
+.cms-change-pin {border:0;background:transparent;color:#93c5fd;text-decoration:underline;cursor:pointer;font-size:11px;padding:0;text-align:left;}

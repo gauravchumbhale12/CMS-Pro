@@ -1,177 +1,40 @@
-
 import "./Login.css";
-import { useState } from "react";
-import { Navigate } from "react-router-dom";
-
-import {
-  FaEnvelope,
-  FaLock,
-  FaEye,
-  FaEyeSlash,
-} from "react-icons/fa";
-
-// COMPANY LOGO
+import {useState} from "react";
+import {Navigate} from "react-router-dom";
+import {FaUser,FaLock,FaEye,FaEyeSlash} from "react-icons/fa";
 import logo from "../../assets/logo-icon.png";
+import {useAuth} from "../../context/AuthContext";
 
-import { useAuth } from "../../context/AuthContext";
-
-
-function Login() {
-  const { login,currentUser,authError } = useAuth();
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  const [loading, setLoading] = useState(false);
+export default function Login(){
+  const {login,currentUser,authError}=useAuth();
+  const [name,setName]=useState("");
+  const [pin,setPin]=useState("");
+  const [recovery,setRecovery]=useState(false);
+  const [show,setShow]=useState(false);
+  const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
-  // ==========================================
-  // LOGIN FUNCTION
-  // ==========================================
-
-  const handleLogin = async () => {
-    if(loading)return;
-    if(!email.trim()||!password){setError("Please enter your Login ID and password.");return}
-    setLoading(true);setError("");
-    try{await login(email,password);setPassword("")}
-    catch(err){
-      setError(err?.code==="auth/too-many-requests"?"Too many attempts. Please try again later.":"Unable to sign in. Check your login ID, password and internet connection.");
-    }finally{setLoading(false)}
-  };
+  async function submit(e){
+    e.preventDefault();
+    if(busy)return;
+    setBusy(true);setError("");
+    try{
+      await login(name,pin,"",recovery);
+      setPin("");
+    }catch(err){setError(err?.code==="auth/too-many-requests"?"Too many attempts. Try again later.":err?.code?.startsWith("auth/")?"Unable to sign in. Check credentials and internet connection.":err.message||"Unable to sign in.")}
+    finally{setBusy(false)}
+  }
   if(currentUser)return <Navigate to="/dashboard" replace/>;
-
-  // ==========================================
-  // LOGIN PAGE
-  // ==========================================
-
-  return (
-    <div className="login-page">
-
-      <div className="login-overlay">
-
-        <div className="login-card">
-
-          {/* =========================
-              COMPANY LOGO
-          ========================= */}
-
-          <div className="login-logo">
-
-            <img
-              src={logo}
-              alt="OM-SAI"
-            />
-
-            <h2>OM-SAI</h2>
-
-            <p>Moulds & Plastics</p>
-
-          </div>
-
-          {/* SUBTITLE */}
-
-          <p className="login-subtitle">
-            Company Management System
-          </p>
-
-          {/* EMAIL */}
-
-          <div className="input-group">
-
-            <FaEnvelope className="input-icon" />
-
-            <input
-              type="text"
-              placeholder="Login ID or Email"
-              autoComplete="off"
-              value={email}
-              onChange={(e) =>
-                setEmail(e.target.value)
-              }
-            />
-
-          </div>
-
-          {/* PASSWORD */}
-
-          <div className="input-group">
-
-            <FaLock className="input-icon" />
-
-            <input
-              type={
-                showPassword
-                  ? "text"
-                  : "password"
-              }
-              placeholder="Password"
-              autoComplete="off"
-              value={password}
-              onChange={(e) =>
-                setPassword(e.target.value)
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleLogin();
-                }
-              }}
-            />
-
-            <span
-              className="eye-icon"
-              onClick={() =>
-                setShowPassword(!showPassword)
-              }
-            >
-              {showPassword ? (
-                <FaEyeSlash />
-              ) : (
-                <FaEye />
-              )}
-            </span>
-
-          </div>
-
-          {/* LOGIN OPTIONS */}
-
-          <div className="login-options">
-
-            <label></label>
-
-            <span className="secure">
-              Secure Login
-            </span>
-
-          </div>
-
-          {/* LOGIN BUTTON */}
-
-          <button
-            className="login-btn"
-            onClick={handleLogin}
-            disabled={loading}
-          >
-            {loading
-              ? "Signing In..."
-              : "Login"}
-          </button>
-
-          {(error||authError)&&<p role="alert" style={{color:"#ef9898",marginTop:12}}>{error||authError}</p>}
-
-          {/* FOOTER */}
-
-          <div className="login-footer">
-            © 2026
-            <br />
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-  );
+  return <div className="login-page"><div className="login-overlay"><div className="login-card">
+    <div className="login-logo"><img src={logo} alt="OM-SAI"/><h2>OM-SAI</h2><p>Moulds & Plastics</p></div>
+    <p className="login-subtitle">Company Management System</p>
+    <form onSubmit={submit}>
+      <div className="input-group"><FaUser className="input-icon"/><input aria-label={recovery?"Recovery email":"Login ID"} type={recovery?"email":"text"} placeholder={recovery?"Existing Firebase email":"Login ID"} autoComplete="username" required value={name} onChange={e=>setName(e.target.value)}/></div>
+      <div className="input-group"><FaLock className="input-icon"/><input aria-label={recovery?"Existing password":"PIN or existing password"} type={show?"text":"password"} placeholder={recovery?"Existing password":"PIN"} autoComplete="current-password" required value={pin} onChange={e=>setPin(e.target.value)}/><button className="eye-icon" type="button" aria-label={show?"Hide password":"Show password"} style={{border:0,background:"transparent",color:"inherit"}} onClick={()=>setShow(v=>!v)}>{show?<FaEyeSlash/>:<FaEye/>}</button></div>
+      <div className="login-options"><span className="secure">Secure login</span></div>
+      <button className="login-btn" disabled={busy} type="submit">{busy?"Signing in…":"Login"}</button>
+      {(error||authError)&&<p role="alert" style={{color:"#ef9898",marginTop:12}}>{error||authError}</p>}
+      <button type="button" disabled={busy} className="cms-login-link" style={{marginTop:15}} onClick={()=>{setRecovery(v=>!v);setName("");setPin("");setError("")}}>{recovery?"Back to PIN login":"Existing account / Super Admin recovery"}</button>
+    </form>
+    <div className="login-footer">© 2026</div>
+  </div></div></div>;
 }
-
-export default Login;

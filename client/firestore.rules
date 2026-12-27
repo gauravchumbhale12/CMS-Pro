@@ -5,6 +5,11 @@ service cloud.firestore {
     function linkedId() {
       return get(/databases/$(database)/documents/authusers/$(request.auth.uid)).data.adminId;
     }
+    function pinSession(account) {
+      return account.get("pinVersion", null) == null ||
+        (request.auth.token.firebase.sign_in_provider == "custom" && request.auth.token.get("cmsPinVersion", "") == account.pinVersion) ||
+        (account.role == "Super Admin" && account.get("pinRecovery", false) == true && request.auth.token.firebase.sign_in_provider == "password");
+    }
     // Read the trusted link and admin record once per authorization branch.
     function actor() {
       let id = linkedId();
@@ -12,7 +17,7 @@ service cloud.firestore {
       return {
         "id": id,
         "active": id is string && account.status == "Active" &&
-          account.role in ["Super Admin","Admin","Manager"] && !("password" in account),
+          account.role in ["Super Admin","Admin","Manager"] && !("password" in account) && pinSession(account),
         "super": account.role == "Super Admin",
         "p": account.get("permissions",{})
       };
@@ -118,6 +123,7 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
     match /loginNames/{name} { allow read, write: if false; }
+    match /pinCredentials/{id} { allow read, write: if false; }
     match /admins/{id} {
       // Own inactive profile can still be read to show that access was revoked.
       allow get: if signed() && ((linkedId()==id && !("password" in resource.data)) || mayGetAdmin(actor()));

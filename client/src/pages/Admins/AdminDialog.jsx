@@ -1,5 +1,6 @@
 import { useState,useEffect,useRef } from "react";
 import { createPortal } from "react-dom";
+import { useAuth } from "../../context/AuthContext";
 import { useAdmin } from "../../context/AdminContext";
 import { normalize } from "../../rights";
 import AccessPanel from "./AccessPanel";
@@ -9,12 +10,14 @@ import "./AdminDialog.css";
 
 export default function AdminDialog({admin,save,close}){
  const {admins}=useAdmin();
+ const {currentUser}=useAuth();
  const ref=useRef(null);
  const [role,setRole]=useState(admin?.role||"Admin");
  const [p,setP]=useState(()=>normalize(admin?.permissions||{dashboard:true}));
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const locked=admin?.role==="Super Admin";
+ const ownSuper=locked&&admin.id===currentUser?.id;
  useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
  async function submit(e){
    e.preventDefault();
@@ -27,6 +30,8 @@ export default function AdminDialog({admin,save,close}){
    if(!locked && role==="Super Admin"&&!window.confirm("Grant full Super Admin access?"))return;
    const live=admin && admins.find(a=>a.id===admin.id);
    if(admin && (!live || live.role!==admin.role || JSON.stringify(live.permissions)!==JSON.stringify(admin.permissions)))return setError("Access changed. Reopen this account.");
+   const pin=String(f.get("password")||"");
+   if(!ownSuper&&(!admin||!admin.pinVersion||role!==admin.role||pin)&&!(role==="Super Admin"?/^\d{6}$/:/^\d{4}$/).test(pin))return setError(role==="Super Admin"?"Enter a 6-digit PIN.":"Enter a 4-digit PIN.");
    setBusy(true);
    try{
     await save({id:live?.id,name,email,password:String(f.get("password")||""),role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:fixedNavigation(p)});
@@ -41,8 +46,9 @@ export default function AdminDialog({admin,save,close}){
  <fieldset disabled={busy}>
  <label>Full name<input autoComplete="off" required data-admin-field="name" defaultValue={admin?.name} placeholder="Full name"/></label>
  <label>Login ID<input autoComplete="off" required data-admin-field="email" defaultValue={admin?.loginId||admin?.email} placeholder="e.g. santosh"/></label>
- {!locked&&<label className="cn-wide">Password<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!admin} placeholder={admin?"Set or reset password (optional)":"Minimum 8 characters"}/></label>}
- {locked&&<p className="cn-wide">To change your own password, use Settings → Security → Update Password.</p>}
+ {!ownSuper&&<label className="cn-wide">PIN<input name="password" type="password" inputMode="numeric" autoComplete="new-password" minLength={role==="Super Admin"?6:4} maxLength={role==="Super Admin"?6:4} pattern={role==="Super Admin"?"[0-9]{6}":"[0-9]{4}"} required={!admin||!admin.pinVersion||role!==admin.role} placeholder={admin?.pinVersion?"Reset PIN (optional)":role==="Super Admin"?"6 digits":"4 digits"}/></label>}
+ {ownSuper&&<p className="cn-wide">To set or change your own PIN, use Settings → Security.</p>}
+ {!ownSuper&&<p className="cn-wide">The admin can sign in with this Login ID and PIN. Resetting the PIN unlocks the account and invalidates previous sessions.</p>}
  <label>Role<select value={role} disabled={locked} onChange={e=>setRole(e.target.value)}><option>Admin</option><option>Manager</option><option>Super Admin</option></select></label>
  <label>Status<select name="status" disabled={locked} defaultValue={locked?"Active":admin?.status||"Active"}><option>Active</option><option>Inactive</option></select></label>
  {role==="Super Admin"?<p className="cn-wide">Full access to all pages and actions.</p>:<AccessPanel value={p} change={setP}/>}

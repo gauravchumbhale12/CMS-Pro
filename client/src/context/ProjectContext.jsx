@@ -1,5 +1,7 @@
+import {missingDefaultWorks} from "../config/projectWorkDefaults";
+import {completionFields} from "../config/workUpdates";
 import {DEFAULT_PROJECT_WORKS,createDefaultWorkId} from "../config/defaultProjectWorks";
-import {allowedProjectSection, isInsertProject, INSERT_WORK_TITLES, INSERT_DEFAULT_WORKS} from "../config/projectTypes";
+import {allowedProjectSection, isInsertProject, INSERT_WORK_TITLES, INSERT_DEFAULT_WORKS, visibleProjectWorks} from "../config/projectTypes";
 import {can} from "../rights";
 import { useAuth } from "./AuthContext";
 import { useAdmin } from "./AdminContext";
@@ -484,84 +486,38 @@ export const ProjectProvider = ({
 
       const target = !isSuper(actor)&&!can(actor,"projects","assign") ? actor.id : project.assignedTo || null;
       const projectCollection = collection(db, "projects");
-      // Normal admins create the project and its initial document-ID works in
-      // one atomic batch. The Rules only allow default seeding on new parents.
-      if(!isSuper(actor)){
-        const ref=doc(projectCollection);
-        const batch=writeBatch(db);
-        batch.set(ref,{...projectData,assignedTo:target,assignedBy:actor.id,assignedAt:serverTimestamp(),defaultWorksCreated:true});
-        const defaults=isInsertProject(projectData.projectType)?INSERT_DEFAULT_WORKS:DEFAULT_PROJECT_WORKS;
+      // Create the parent and every canonical document-ID work together.
+      // A completed new project starts with all works completed.
+      const ref=doc(projectCollection);
+      const defaults=isInsertProject(projectData.projectType)?INSERT_DEFAULT_WORKS:DEFAULT_PROJECT_WORKS;
+      const finished=projectData.status==="Completed";
+      if(finished)projectData.progress=100;
+      const seed = writer => {
+        writer.set(ref,{...projectData,assignedTo:target,assignedBy:actor.id,assignedAt:serverTimestamp(),defaultWorksCreated:true});
         for(const [section,titles] of Object.entries(defaults)){
           for(const title of titles){
             const id=createDefaultWorkId(ref.id,section,title);
-            batch.set(doc(db,"projectWorks",id),{projectId:ref.id,section,title,checked:false,status:"Pending",remark:"",isCustom:false,createdAt:Date.now()});
+            writer.set(doc(db,"projectWorks",id),{projectId:ref.id,section,title,
+              ...(finished?completionFields(true,serverTimestamp()):{checked:false,status:"Pending"}),
+              remark:"",isCustom:false,createdAt:Date.now()});
           }
         }
-        await batch.commit();
-        return true;
-      }
-
-      let projectRef;
-      if (!target) {
-        projectRef = await addDoc(projectCollection, { ...projectData, assignedTo: null });
-      } else {
-        const newRef = doc(projectCollection);
-        await runTransaction(db, async tx => {
-          const sender = await tx.get(doc(db, "admins", actor.id));
-          if (!can(sender.data(),"projects","create") || (target!==actor.id&&!can(sender.data(),"projects","assign"))) throw Error("Access changed.");
-          const recipient = target === actor.id
-            ? sender
-            : await tx.get(doc(db, "admins", target));
-          if (!eligible(recipient.data())) {
-            throw Error("Select an active admin with Projects permission or N/A.");
+      };
+      if(isSuper(actor)){
+        await runTransaction(db,async tx=>{
+          const sender=await tx.get(doc(db,"admins",actor.id));
+          if(!can(sender.data(),"projects","create")||(target!==actor.id&&target&&!can(sender.data(),"projects","assign")))throw Error("Access changed.");
+          if(target){
+            const recipient=target===actor.id?sender:await tx.get(doc(db,"admins",target));
+            if(!eligible(recipient.data()))throw Error("Select an active admin with Projects permission or N/A.");
           }
-          tx.set(newRef, {
-            ...projectData,
-            assignedTo: target,
-            assignedBy: actor.id,
-            assignedAt: serverTimestamp(),
-          });
+          seed(tx);
         });
-        projectRef = newRef;
+      }else{
+        const batch=writeBatch(db);
+        seed(batch);
+        await batch.commit();
       }
-
-      console.log(
-        "✅ Project Added Successfully"
-      );
-
-
-      /* -----------------------------------------------
-         CREATE DEFAULT WORKS
-      ------------------------------------------------ */
-
-      const worksCreated =
-        await createDefaultWorks(
-          projectData.projectId, projectData.projectType
-        );
-
-      if (!worksCreated) {
-        throw new Error(
-          "Default works could not be created."
-        );
-      }
-
-      console.log(
-        "✅ Default Works Added"
-      );
-
-
-      /* -----------------------------------------------
-         MARK DEFAULT WORKS CREATED
-      ------------------------------------------------ */
-
-      await updateDoc(
-        projectRef,
-        {
-          defaultWorksCreated: true,
-        }
-      );
-
-
       return true;
 
     } catch (err) {
@@ -763,21 +719,47 @@ export const ProjectProvider = ({
          UPDATE FIREBASE
       ------------------------------------------------ */
 
+      const closeAll=updateData.status==="Completed";
+      if(closeAll)updateData.progress=100;
+      // Query by immutable Firestore parent ID; never update another WO with the same number.
+      const candidates=closeAll?await getDocs(query(collection(db,"projectWorks"),where("projectId","==",String(project.id)))):null;
       await runTransaction(db,async tx=>{
         const who=(await tx.get(doc(db,"admins",actor.id))).data();
         const live=(await tx.get(projectRef)).data();
         if(!live||!can(who,"projects","edit")||(!isSuper(who)&&live.assignedTo!==actor.id))throw Error("Edit access changed.");
+        let assignment={};
         if(Object.hasOwn(project,"previousOwner")){
           if((live.assignedTo||"")!==project.previousOwner)throw Error("Owner changed. Reopen project.");
           const next=project.assignedTo||null;
           if(next!==(live.assignedTo||null)){
             if(!can(who,"projects",next?"assign":"remove"))throw Error("Assignment access changed.");
             if(next&&!eligible((await tx.get(doc(db,"admins",next))).data()))throw Error("Admin unavailable.");
-            tx.update(projectRef,{...updateData,assignedTo:next,assignedBy:actor.id,assignedAt:serverTimestamp()});
-            return;
+            assignment={assignedTo:next,assignedBy:actor.id,assignedAt:serverTimestamp()};
           }
         }
-        tx.update(projectRef,updateData);
+        const rows=closeAll?await Promise.all(candidates.docs.map(item=>tx.get(item.ref))):[];
+        const activeIds=new Set(visibleProjectWorks(updateData.projectType||live.projectType,
+          rows.filter(item=>item.exists()).map(item=>({...item.data(),id:item.id}))).map(item=>item.id));
+        const pending=rows.filter(item=>item.exists()&&item.data().deleted!==true&&activeIds.has(item.id)&&
+          item.data().projectId===String(project.id)&&item.data().checked!==true);
+        // Legacy super-admin projects may not have the canonical default rows
+        // until their register is opened. Seed missing slots during completion.
+        const missing=closeAll&&isSuper(who)?missingDefaultWorks(String(project.id),
+          updateData.projectType||live.projectType,rows.filter(item=>item.exists()).map(item=>({...item.data(),id:item.id}))):[];
+        const checked=await Promise.all(missing.map(item=>tx.get(doc(db,"projectWorks",item.id))));
+        if(pending.length+missing.length>499)throw Error("Too many works to complete in one save. Finish some work first.");
+        tx.update(projectRef,{...updateData,...assignment});
+        for(const item of pending)tx.update(item.ref,completionFields(true,serverTimestamp()));
+        missing.forEach(({id,section,title},i)=>{
+          const existing=checked[i];
+          if(existing.exists()){
+            if(existing.data().projectId===String(project.id)&&existing.data().deleted!==true&&existing.data().checked!==true)
+              tx.update(existing.ref,completionFields(true,serverTimestamp()));
+            return;
+          }
+          tx.set(doc(db,"projectWorks",id),{projectId:String(project.id),section,title,
+            ...completionFields(true,serverTimestamp()),remark:"",isCustom:false,createdAt:Date.now()});
+        });
       });
 
 

@@ -1,4 +1,6 @@
-import {allowedProjectSection, visibleProjectWorks, projectTypeLabel} from "../../config/projectTypes";
+import {completionLabel} from "../../config/workUpdates";
+import {FINAL_SECTION} from "../../config/insertSync";
+import {allowedProjectSection, visibleProjectWorks, projectTypeLabel,isInsertProject} from "../../config/projectTypes";
 import {useEffect,useRef,useState} from "react";
 import {useNavigate,useParams} from "react-router-dom";
 import {FiArrowLeft,FiCheckCircle,FiClock,FiFolder,FiGrid,FiList,FiPlus,FiSearch,FiEdit2,FiTrash2,FiX} from "react-icons/fi";
@@ -62,6 +64,8 @@ function Register({id}){
   const sectionDone=active?.done??done;
   const ready=worksReady!==false&&(!superAdmin||seed!=="loading");
   const allowRemark=allow("remark");
+  const inserts=isInsertProject(project?.projectType);
+  const structural=work=>!inserts||work.section===FINAL_SECTION;
 
   function changeRemark(work,value){
     if(!allowRemark)return;
@@ -167,14 +171,14 @@ function Register({id}){
             </aside>
             <section className="wr-register">
               <header className="wr-register-header">
-                <div className="wr-register-title"><div><h2>{section||"All works"}</h2><small>{sectionDone} of {sectionTotal} completed</small></div>{allow("add")&&<button className="wr-primary" onClick={()=>setModal({section})}><FiPlus/> Add work</button>}</div>
+                <div className="wr-register-title"><div><h2>{section||"All works"}</h2><small>{sectionDone} of {sectionTotal} completed{inserts&&section&&section!==FINAL_SECTION?" · Manage part names in Final Die Design Data":""}</small></div>{allow("add")&&<button className="wr-primary" onClick={()=>setModal({section:inserts?FINAL_SECTION:section})}><FiPlus/> Add work</button>}</div>
                 <div className="wr-toolbar">
                   <label className="wr-search"><FiSearch/><input autoComplete="off" aria-label="Search works" placeholder={section?"Search this section…":"Search all works…"} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button aria-label="Clear search" onClick={()=>setSearch("")}><FiX/></button>}</label>
                   <div className="wr-filters" aria-label="Work status">{["All","Pending","Completed"].map(s=><button key={s} aria-pressed={status===s} onClick={()=>setStatus(s)}>{s}</button>)}</div>
                 </div>
               </header>
               <div className="wr-scroll" ref={tableRef}>
-                <table className="wr-table"><thead><tr><th scope="col" className="wr-check-col">Done</th><th scope="col">Work name</th><th scope="col">Status</th><th scope="col">Remark</th>{(allow("edit")||allow("delete"))&&<th scope="col">Actions</th>}</tr></thead>
+                <table className="wr-table"><thead><tr><th scope="col" className="wr-check-col">Done</th><th scope="col">Work name</th><th scope="col">Status</th><th scope="col">Completed on (IST)</th><th scope="col">Remark</th>{(allow("edit")||allow("delete"))&&<th scope="col">Actions</th>}</tr></thead>
                   <tbody>{rows.map(work=>{
                     const draft=drafts[work.id];
                     const remark=draft&&draft.state!=="saved"?draft.value:work.remark||"";
@@ -182,8 +186,9 @@ function Register({id}){
                       <td className="wr-check-col"><input type="checkbox" aria-label={"Complete "+work.title} checked={completed(work)} disabled={!allow("toggle")||pending[work.id]} onChange={()=>action(work,()=>toggleWork(work))}/></td>
                       <td><strong>{work.title}</strong>{!section&&<small>{work.section||"Other"}</small>}{work.description&&<small>{work.description}</small>}</td>
                       <td><span className="wr-status" data-status={completed(work)?"completed":String(work.status||"Pending").toLowerCase()}>{completed(work)?"Completed":work.status==="Running"?"Running":"Pending"}</span></td>
+                      <td className="wr-completed-at">{completed(work)?completionLabel(work.completedAt):"—"}</td>
                       <td className="wr-remark"><div><input autoComplete="off" data-remark type="text" aria-label={"Remark for "+work.title} placeholder="Enter remark…" value={remark} readOnly={!allowRemark} onChange={e=>changeRemark(work,e.target.value)} onBlur={()=>saveRemark(work.id)} onKeyDown={e=>onRemarkKey(e,work)}/>{draft?.state==="error"?<button className="wr-retry" onClick={()=>saveRemark(work.id)}>Retry</button>:draft?.state==="dirty"||draft?.state==="saving"?<small className="wr-saving">{draft.state==="saving"?"Saving…":"Unsaved"}</small>:draft?.state==="saved"?<FiCheckCircle className="wr-saved" aria-label="Saved"/>:null}</div></td>
-                      {(allow("edit")||allow("delete"))&&<td><div className="wr-actions">{allow("edit")&&<button aria-label={"Edit "+work.title} title="Edit work" onClick={()=>setModal({work})}><FiEdit2/></button>}{allow("delete")&&<button className="wr-delete" aria-label={"Delete "+work.title} title="Delete work" disabled={pending[work.id]||draft?.state==="saving"||draft?.state==="dirty"||draft?.state==="error"} onClick={()=>action(work,()=>deleteWork(work.id))}><FiTrash2/></button>}</div></td>}
+                      {(allow("edit")||allow("delete"))&&<td><div className="wr-actions">{allow("edit")&&structural(work)&&<button aria-label={"Edit "+work.title} title="Edit work" onClick={()=>setModal({work})}><FiEdit2/></button>}{allow("delete")&&structural(work)&&<button className="wr-delete" aria-label={"Delete "+work.title} title="Delete work" disabled={pending[work.id]||draft?.state==="saving"||draft?.state==="dirty"||draft?.state==="error"} onClick={()=>action(work,()=>deleteWork(work.id))}><FiTrash2/></button>}</div></td>}
                     </tr>
                   })}
                   </tbody>
@@ -196,6 +201,6 @@ function Register({id}){
         </>}
       </div>
     </main>
-    {modal&&project&&allowed&&(modal.work?allow("edit"):allow("add"))&&<WorkDialog work={modal.work} section={modal.section} sections={groups.map(g=>g.name)} onClose={()=>setModal(null)} onSave={saveDialog}/>}
+    {modal&&project&&allowed&&(modal.work?allow("edit"):allow("add"))&&<WorkDialog work={modal.work} section={modal.section} sections={inserts?[FINAL_SECTION]:groups.map(g=>g.name)} onClose={()=>setModal(null)} onSave={saveDialog}/>}
   </div>
 }

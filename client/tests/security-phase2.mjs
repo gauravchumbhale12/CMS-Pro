@@ -31,7 +31,7 @@ try{
  await assertFails(updateDoc(doc(a,"admins/s"),{role:"Super Admin"}));
  await assertFails(getDocs(collection(a,"admins")));
  console.log("CHECK: toggle and remark allowed; forbidden work edits denied");
- await assertSucceeds(updateDoc(doc(a,"projectWorks/w1"),{checked:true,status:"Completed"}));
+ await assertSucceeds(updateDoc(doc(a,"projectWorks/w1"),{checked:true,status:"Completed",completedAt:serverTimestamp()}));
  await assertSucceeds(updateDoc(doc(a,"projectWorks/w1"),{remark:"test"}));
  await assertFails(updateDoc(doc(a,"projectWorks/w1"),{projectId:"p2"}));
  await assertFails(updateDoc(doc(a,"projectWorks/w2"),{checked:true}));
@@ -43,6 +43,29 @@ try{
  batch.set(doc(a,"projects/new"),{assignedTo:"s",name:"New",assignedBy:"s",assignedAt:serverTimestamp(),defaultWorksCreated:true});
  for(let i=0;i<30;i++)batch.set(doc(a,"projectWorks/default"+i),{projectId:"new",section:"BOM",title:"Test "+i,checked:false,status:"Pending",remark:"",isCustom:false,createdAt:Date.now()});
  await assertSucceeds(batch.commit());
+ console.log("CHECK: completion timestamp, completed project seeding and cascade permissions");
+ await assertFails(updateDoc(doc(a,"projectWorks/w1"),{completedAt:new Date(0)}));
+ await assertSucceeds(updateDoc(doc(a,"projectWorks/w1"),{checked:false,status:"Pending",completedAt:null}));
+ const completedNew=writeBatch(a);
+ completedNew.set(doc(a,"projects/done"),{assignedTo:"s",name:"Completed new",status:"Completed",assignedBy:"s",assignedAt:serverTimestamp(),defaultWorksCreated:true});
+ for(let i=0;i<30;i++)completedNew.set(doc(a,"projectWorks/done"+i),{projectId:"done",section:"BOM",title:"Test "+i,checked:true,status:"Completed",completedAt:serverTimestamp(),remark:"",isCustom:false,createdAt:Date.now()});
+ await assertSucceeds(completedNew.commit());
+ const badSeed=writeBatch(a);
+ badSeed.set(doc(a,"projects/badSeed"),{assignedTo:"s",status:"Running"});
+ badSeed.set(doc(a,"projectWorks/badSeed"),{projectId:"badSeed",section:"BOM",title:"Bad",checked:true,status:"Completed",completedAt:serverTimestamp(),remark:"",isCustom:false,createdAt:Date.now()});
+ await assertFails(badSeed.commit());
+ // Project edit permits an atomic completion of owned works even without a separate toggle right.
+ await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   await updateDoc(doc(db,"admins/s"),{permissions:{projects:true,detail:{projects_sheet:true,projects_create:true,projects_edit:true,work_remark:true}}});
+ });
+ await assertFails(updateDoc(doc(a,"projectWorks/default0"),{checked:true,status:"Completed",completedAt:serverTimestamp()}));
+ const cascade=writeBatch(a);
+ cascade.update(doc(a,"projects/new"),{status:"Completed",progress:100});
+ for(let i=0;i<30;i++)cascade.update(doc(a,"projectWorks/default"+i),{checked:true,status:"Completed",completedAt:serverTimestamp()});
+ await assertSucceeds(cascade.commit());
+ await assertFails(updateDoc(doc(a,"projectWorks/w2"),{checked:true,status:"Completed",completedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(a,"projectWorks/default0"),{checked:false,status:"Pending",completedAt:null}));
  console.log("CHECK: PIN phase migration, stale session, credential privacy");
  await env.withSecurityRulesDisabled(async ctx=>{
    const db=ctx.firestore();

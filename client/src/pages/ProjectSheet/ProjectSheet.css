@@ -96,3 +96,11 @@ button.wr-metric{cursor:pointer}
 @media(max-width:1150px){.wr-workspace{grid-template-columns:205px minmax(0,1fr)}.wr-metric{gap:8px!important;padding:12px!important}.wr-metric-icon{width:32px;height:32px}}
 @media(max-width:900px){.wr-shell .wr-main{margin-left:0;padding:14px}.wr-shell .wr-side{display:none}.wr-shell .wr-side.wr-open{display:block;position:fixed;inset:0 auto 0 0;z-index:1001;width:220px}.wr-shell .wr-side .sidebar{z-index:1002;height:100dvh;overflow:auto}.wr-shell .wr-scrim{display:block;position:fixed;inset:0;z-index:1000;border:0;background:#0009}.wr-shell .wr-menu{display:inline-flex}.wr-shell .navbar{flex:1}.wr-workspace{grid-template-columns:200px minmax(0,1fr)}}
 @media(max-width:640px){.wr-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wr-workspace{grid-template-columns:minmax(0,1fr)}.wr-section-list{display:flex;overflow:auto;padding:8px}.wr-section-list button{width:auto;flex:none;white-space:nowrap}.wr-section-header{padding:10px 14px}.wr-scroll{max-height:65vh}.wr-register-header{padding:13px}.wr-project{padding:13px!important;gap:12px!important}.wr-register-footer{padding:12px}.wr-nav .navbar{padding:0 10px;gap:5px}.wr-nav .nav-right{gap:8px}.wr-nav .profile-text h4{font-size:14px}.wr-nav .profile-text p{font-size:11px}.wr-nav .profile{gap:5px}.wr-nav .logout-btn{padding:6px 8px}}
+
+/* Completion timestamp column; keep narrow screens horizontally scrollable. */
+.wr-content .wr-table{min-width:805px}
+.wr-content .wr-table th:nth-child(2){width:25%}
+.wr-content .wr-table th:nth-child(4){width:165px}
+.wr-content .wr-table th:nth-child(5){width:auto}
+.wr-content .wr-table th:nth-child(6){width:92px}
+.wr-completed-at{font-size:12px;font-variant-numeric:tabular-nums}

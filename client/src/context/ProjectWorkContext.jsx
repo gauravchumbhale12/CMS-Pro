@@ -1,3 +1,6 @@
+import {missingDefaultWorks} from "../config/projectWorkDefaults";
+import {completionFields} from "../config/workUpdates";
+import {FINAL_SECTION,insertPlan} from "../config/insertSync";
 import {allowedProjectSection, visibleProjectWorks, isInsertProject, INSERT_DEFAULT_WORKS, insertSectionName} from "../config/projectTypes";
 import {DEFAULT_PROJECT_WORKS,createDefaultWorkId} from "../config/defaultProjectWorks";
 import {can} from "../rights";
@@ -20,6 +23,7 @@ import {
   query,
   updateDoc,
   runTransaction,
+  serverTimestamp,
 } from "firebase/firestore";
 
 import { db } from "../firebase/firebase";
@@ -52,26 +56,8 @@ const ProjectWorkContext = createContext();
     const snapshot = await getDocs(query(
       collection(db, "projectWorks"), where("projectId", "==", projectId)
     ));
-    const ids = new Set();
-    const legacy = new Set();
-    for (const item of snapshot.docs) {
-      const row = item.data();
-      ids.add(item.id);
-      if (row.templateWorkId) ids.add(row.templateWorkId);
-      // Older random-ID rows may predate the stable ID scheme.
-      if (!item.id.startsWith("default__") && !row.templateWorkId) {
-        legacy.add(workKey(isInsertProject(projectType) ? (insertSectionName(row.section) || row.section) : row.section, row.title));
-      }
-    }
-
-    const missing = [];
-    for (const [section, titles] of Object.entries(isInsertProject(projectType) ? INSERT_DEFAULT_WORKS : DEFAULT_PROJECT_WORKS)) {
-      for (const title of titles) {
-        const id = createDefaultWorkId(projectId, section, title);
-        if (ids.has(id) || legacy.has(workKey(section, title))) continue;
-        missing.push({ ref: doc(db, "projectWorks", id), section, title });
-      }
-    }
+    const missing=missingDefaultWorks(projectId,projectType,snapshot.docs.map(item=>({...item.data(),id:item.id})))
+      .map(item=>({...item,ref:doc(db,"projectWorks",item.id)}));
     if (!missing.length) return;
 
     // Another tab may have created or edited a row after the query.
@@ -84,7 +70,7 @@ const ProjectWorkContext = createContext();
       missing.forEach(({ref, section, title}, index) => {
         if (checks[index].exists()) return;
         tx.set(ref, {
-          projectId, section, title, status: "Pending", checked: false,
+          projectId, section, title, status: parent.data().status==="Completed"?"Completed":"Pending", checked: parent.data().status==="Completed",
           remark: "", isCustom: false, createdAt: now + index,
         });
       });
@@ -133,6 +119,59 @@ export function ProjectWorkProvider({ children }) {
     }
   };
 
+  // Use a fresh register snapshot, then re-read the matched records in
+  // one transaction before modifying the four INSERTS sections.
+  async function syncInsert(pid,action,source,data={}){
+    const snapshot=await getDocs(query(collection(db,"projectWorks"),where("projectId","==",pid)));
+    const refs=snapshot.docs.map(item=>item.ref);
+    await runTransaction(db,async tx=>{
+      const parent=await tx.get(doc(db,"projects",String(pid)));
+      if(!parent.exists()||!isInsertProject(parent.data().projectType)||
+        (!isSuper(currentUser)&&parent.data().assignedTo!==currentUser.id))throw Error("Project no longer available.");
+      const docs=await Promise.all(refs.map(ref=>tx.get(ref)));
+      const rows=visibleProjectWorks(parent.data().projectType,docs.filter(d=>d.exists()).map(d=>({...d.data(),id:d.id})));
+      const live=source?rows.find(w=>w.id===source.id&&w.deleted!==true):null;
+      if(source&&(!live||live.section!==FINAL_SECTION||workKey("",live.title)!==workKey("",source.title)))throw Error("Final Data changed. Reopen and retry.");
+      const plan=insertPlan(rows,action,live?.title,data.title);
+      if(action==="add"&&plan.update.length&&!can(currentUser,"work","edit"))throw Error("Work edit permission is required to synchronize existing rows.");
+      if(action==="edit"&&plan.create.length&&!can(currentUser,"work","add"))throw Error("Work add permission is required to restore missing sections.");
+      const occupied=new Set(rows.map(row=>row.id));
+      const refsToCreate=plan.create.map(section=>{
+        const base="insert__"+createDefaultWorkId(pid,section,data.title);
+        let id=base, suffix=0;
+        while(occupied.has(id))id=base+"__"+(++suffix);
+        return doc(db,"projectWorks",id);
+      });
+      // Non-super users cannot read a missing work document under the existing
+      // ownership rules. A concurrent create then becomes an update; the
+      // existing edit rules reject replacement of its creation/status fields.
+      if(isSuper(currentUser)){
+        const fresh=await Promise.all(refsToCreate.map(ref=>tx.get(ref)));
+        if(fresh.some(item=>item.exists()))throw Error("Another user changed these works. Reopen and retry.");
+      }
+      if(action==="delete"){
+        for(const row of plan.update)tx.update(doc(db,"projectWorks",row.id),{deleted:true,deletedAt:Date.now()});
+        return;
+      }
+      for(const row of plan.update){
+        const changes={title:data.title,description:data.description||""};
+        // Keep the legacy default slot occupied after a rename.
+        if(row.isCustom!==true&&!row.id.startsWith("default__")&&!row.templateWorkId){
+          const original=INSERT_DEFAULT_WORKS[row.section]?.find(title=>workKey(row.section,title)===workKey(row.section,row.title));
+          if(original)changes.templateWorkId=createDefaultWorkId(pid,row.section,original);
+        }
+        tx.update(doc(db,"projectWorks",row.id),changes);
+      }
+      for(const [index,section] of plan.create.entries()){
+        const ref=refsToCreate[index];
+        const original=live&&INSERT_DEFAULT_WORKS[FINAL_SECTION].find(title=>workKey("",title)===workKey("",live.title));
+        tx.set(ref,{projectId:pid,section,title:data.title,description:data.description||"",
+          status:"Pending",checked:false,remark:"",isCustom:true,createdAt:Date.now(),
+          ...(original?{templateWorkId:createDefaultWorkId(pid,section,original)}:{})});
+      }
+    });
+  }
+
   /* ===================================================
      ADD WORK
      
@@ -151,6 +190,10 @@ export function ProjectWorkProvider({ children }) {
       throw Error("This section is not available for an INSERTS project.");
     }
 
+    if(isInsertProject(typeById.get(String(work.projectId)))){
+      if(insertSectionName(work.section)!==FINAL_SECTION)throw Error("Add INSERTS work from Final Die Design Data.");
+      return syncInsert(work.projectId,"add",null,{title:work.title.trim(),description:work.description||""});
+    }
     const ref = doc(collection(db,"projectWorks"));
     await runTransaction(db,async tx=>{
       const parent = await tx.get(doc(db,"projects",String(work.projectId)));
@@ -199,6 +242,11 @@ export function ProjectWorkProvider({ children }) {
      const changes = { ...data };
      delete changes.templateWorkId;
      const row = works.find(item => item.id === id);
+     if(row&&isInsertProject(typeById.get(String(row.projectId)))){
+       if(row.section!==FINAL_SECTION)throw Error("Edit INSERTS work in Final Die Design Data.");
+       return syncInsert(row.projectId,"edit",row,{title:String(changes.title??row.title).trim(),description:changes.description??row.description??""});
+     }
+
      if (row && !id.startsWith("default__") && !row.templateWorkId &&
          row.isCustom !== true && typeof changes.title === "string") {
        // Keep the original template slot when renaming a legacy default.
@@ -220,29 +268,19 @@ export function ProjectWorkProvider({ children }) {
      UPDATE STATUS
   =================================================== */
 
-  const updateStatus = async (
-    id,
-    status
-  ) => {
+  const setCompletion = async (id,desired) => {
     checkWork(id,"toggle");
-
-    if (!id) {
-      return;
-    }
-
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        id
-      ),
-      {
-        status,
-      }
-    );
-
+    const ref=doc(db,"projectWorks",id);
+    await runTransaction(db,async tx=>{
+      const snapshot=await tx.get(ref);
+      const row=snapshot.data();
+      if(!row||row.deleted===true||!canUse(row.projectId))throw Error("This work is no longer available.");
+      const done=desired ?? row.checked!==true;
+      if(row.checked===done&&row.status===(done?"Completed":"Pending"))return;
+      tx.update(ref,completionFields(done,serverTimestamp()));
+    });
   };
-
+  const updateStatus = async(id,status) => setCompletion(id,status==="Completed");
 
   /* ===================================================
      UPDATE REMARK
@@ -276,39 +314,7 @@ export function ProjectWorkProvider({ children }) {
      CHECKBOX / COMPLETE
   =================================================== */
 
-  const toggleWork = async (
-    work
-  ) => {
-    checkWork(work?.id,"toggle");
-
-    if (!work?.id) {
-      return;
-    }
-
-    const nextChecked =
-      !work.checked;
-
-    await updateDoc(
-      doc(
-        db,
-        "projectWorks",
-        work.id
-      ),
-      {
-
-        checked:
-          nextChecked,
-
-        status:
-          nextChecked
-            ? "Completed"
-            : "Pending",
-
-      }
-    );
-
-  };
-
+  const toggleWork = async work => setCompletion(work?.id,work?.checked!==true);
 
   /* ===================================================
      DELETE WORK
@@ -323,6 +329,11 @@ export function ProjectWorkProvider({ children }) {
       throw Error("This work is no longer available.");
     }
 
+    if(isInsertProject(typeById.get(String(row.projectId)))){
+      if(row.section!==FINAL_SECTION)throw Error("Delete INSERTS work from Final Die Design Data.");
+      if(!window.confirm("Delete this part from all four INSERTS sections? Existing remarks and completion history will be hidden."))return;
+      return syncInsert(row.projectId,"delete",row);
+    }
     if (!window.confirm("Delete this work from the project? It will not return after refresh.")) return;
 
     // Never remove the document that identifies a default work slot.

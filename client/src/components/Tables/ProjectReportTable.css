@@ -469,3 +469,5 @@ table::-webkit-scrollbar-thumb{
 .ap-projects .ap-scroll>table tbody tr.high-priority-row>td {background:transparent;}
 .ap-projects .ap-scroll>table tbody tr.high-priority-row>td:first-child {box-shadow:inset 3px 0 #f87171;}
 .ap-projects .high-priority-label {display:block;margin-top:4px;color:#fca5a5;font-size:12px;font-weight:600;line-height:1.2;}
+
+.ap-projects .ap-scroll>table .pm-sr{width:56px;text-align:center;font-variant-numeric:tabular-nums;color:var(--pm-muted)}

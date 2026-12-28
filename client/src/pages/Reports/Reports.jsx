@@ -1,3 +1,4 @@
+import {completionLabel} from "../../config/workUpdates";
 import {projectTypeLabel, visibleProjectWorks} from "../../config/projectTypes";
 import {can,reports as REPORTS} from "../../rights";
 import { useAdmin } from "../../context/AdminContext";
@@ -118,8 +119,8 @@ function ReportCenter() {
     headers = ["WO No.","Project","Types", ...sectionNames, "Overall"];
     rows = data.map(d => [d.p.projectId ?? "—",d.p.name ?? "—",projectTypeLabel(d.p.projectType),...sectionNames.map(s => { const v=stats(d.works.filter(w=>w.section===s)); return v.total ? `${v.percent}% (${v.done}/${v.total})` : "—"; }),d.total ? `${d.percent}%` : "—"]);
   } else if (isWork) {
-    headers = ["WO No.","Project","Section","Work","Status","Remark","Delivery Date"];
-    rows = workData.map(({p,w}) => [p.projectId ?? "—",p.name ?? "—",w.section || "—",w.title || "—",w.checked === true ? "Completed" : "Pending",w.remark || "—",dateLabel(p.end)]);
+    headers = ["WO No.","Project","Section","Work","Status","Remark","Delivery Date",...(report==="workDone"?["Completed on (IST)"]:[])];
+    rows = workData.map(({p,w}) => [p.projectId ?? "—",p.name ?? "—",w.section || "—",w.title || "—",w.checked === true ? "Completed" : "Pending",w.remark || "—",dateLabel(p.end),...(report==="workDone"?[completionLabel(w.completedAt)]:[])]);
   } else {
     headers = ["WO No.","Project",...(report==="master"?["Types"]:[]),"Customer","Status","Start Date","Delivery Date","Total Works","Completed","Pending","Progress"];
     rows = data.map(d => [d.p.projectId ?? "—",d.p.name ?? "—",...(report==="master"?[projectTypeLabel(d.p.projectType)]:[]),d.p.client ?? "—",d.p.status ?? "—",dateLabel(d.p.start),dateLabel(d.p.end),d.total,d.done,d.pending,d.total ? `${d.percent}%` : "—"]);

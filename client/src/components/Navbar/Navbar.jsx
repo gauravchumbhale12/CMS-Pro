@@ -117,7 +117,7 @@ export default function Navbar() {
         <div className="profile-text">
           <h4 title={currentUser?.name || "Guest"}>{currentUser?.name || "Guest"}</h4>
           <p>{currentUser?.role || ""}</p>
-          {currentUser?.role!=="Super Admin"&&<button type="button" className="cms-change-pin" onClick={()=>setPinOpen(true)}>Change PIN</button>}
+          {currentUser?.role!=="Super Admin"&&<button type="button" className="cms-change-pin" onClick={()=>setPinOpen(true)}>Change Password</button>}
         </div>
       </div>
       <div className="notification-box" ref={notificationRef}>

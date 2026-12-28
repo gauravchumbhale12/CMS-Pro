@@ -86,5 +86,37 @@ try{
  console.log("CHECK: inactive admin access blocked");
  await assertSucceeds(updateDoc(doc(g,"admins/s"),{status:"Inactive"}));
  await assertFails(getDoc(doc(pin,"projects/p1")));
+ console.log("CHECK: direct password migration and reset");
+ await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   await updateDoc(doc(db,"admins/s"),{status:"Active",directUid:"sDirect",directAfter:100});
+   await setDoc(doc(db,"authusers/sDirect"),{adminId:"s"});
+   // Retain old legacy link to explicitly test that it cannot grant access.
+ });
+ const native=env.authenticatedContext("sDirect",{firebase:{sign_in_provider:"password"},auth_time:101}).firestore();
+ const stale=env.authenticatedContext("sDirect",{firebase:{sign_in_provider:"password"},auth_time:99}).firestore();
+ const customDirect=env.authenticatedContext("sDirect",{firebase:{sign_in_provider:"custom"},cmsPinVersion:"v2",auth_time:101}).firestore();
+ await assertSucceeds(getDoc(doc(native,"projects/p1")));
+ await assertFails(getDoc(doc(native,"projects/p2")));
+ await assertFails(getDoc(doc(stale,"projects/p1")));
+ await assertFails(getDoc(doc(customDirect,"projects/p1")));
+ await assertFails(getDoc(doc(pin,"projects/p1")));
+ await assertFails(getDoc(doc(password,"projects/p1")));
+ await assertFails(updateDoc(doc(native,"admins/s"),{directUid:"sUid"}));
+ await assertFails(updateDoc(doc(g,"admins/s"),{directAfter:0}));
+ await assertFails(setDoc(doc(stranger,"authusers/other"),{adminId:"s"}));
+ // Direct Super Admin plus deliberately retained existing Gmail recovery identity.
+ await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   await updateDoc(doc(db,"admins/g"),{directUid:"gDirect",directAfter:100,recoveryUid:"gUid"});
+   await setDoc(doc(db,"authusers/gDirect"),{adminId:"g"});
+ });
+ const directSuper=env.authenticatedContext("gDirect",{firebase:{sign_in_provider:"password"},auth_time:101}).firestore();
+ const recoverySuper=env.authenticatedContext("gUid",{firebase:{sign_in_provider:"password"},auth_time:50}).firestore();
+ await assertSucceeds(getDoc(doc(directSuper,"projects/p2")));
+ await assertSucceeds(getDoc(doc(recoverySuper,"projects/p2")));
+ await assertFails(getDoc(doc(g,"projects/p2")));
+ await assertSucceeds(updateDoc(doc(directSuper,"admins/s"),{status:"Inactive"}));
+ await assertFails(getDoc(doc(native,"projects/p1")));
  console.log("PASS: assigned projects, work permissions, new project seeding, disabled account, anonymous access and privilege escalation checks");
 } finally { await env.cleanup(); }

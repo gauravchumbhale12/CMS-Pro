@@ -6,9 +6,14 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/authusers/$(request.auth.uid)).data.adminId;
     }
     function pinSession(account) {
-      return account.get("pinVersion", null) == null ||
+      return account.get("directUid", null) != null ?
+        (request.auth.token.firebase.sign_in_provider == "password" &&
+          ((request.auth.uid == account.directUid &&
+            request.auth.token.auth_time >= account.get("directAfter",0)) ||
+           (account.role == "Super Admin" && request.auth.uid == account.get("recoveryUid","")))) :
+        (account.get("pinVersion", null) == null ||
         (request.auth.token.firebase.sign_in_provider == "custom" && request.auth.token.get("cmsPinVersion", "") == account.pinVersion) ||
-        (account.role == "Super Admin" && account.get("pinRecovery", false) == true && request.auth.token.firebase.sign_in_provider == "password");
+        (account.role == "Super Admin" && account.get("pinRecovery", false) == true && request.auth.token.firebase.sign_in_provider == "password"));
     }
     // Read the trusted link and admin record once per authorization branch.
     function actor() {

@@ -46,7 +46,7 @@ test("Super Admin direct login, disabled Firebase account and recovery boundarie
   assert(sessionAllowed({...p,pinRecovery:true},{firebase:{sign_in_provider:"password"}}));
   assert(!sessionAllowed({...p,role:"Admin",pinRecovery:true},{firebase:{sign_in_provider:"password"}}));
   const verified=await checkPin(db,req(),id,"123456");
-  const auth={getUser:async()=>({disabled:false}),createCustomToken:async(u,claims)=>{assert.equal(u,uid);assert.equal(claims.cmsPinVersion,verified.version);return "test-token"}};
+  const auth={getUser:async()=>({disabled:false}),createCustomToken:async(u,claims)=>{assert.equal(u,uid);assert.equal(claims.cmsPinVersion,verified.version);assert.equal(claims.cmsAdminId,id);return "test-token"}};
   assert.equal((await issuePinToken(auth,db,req(),{},id,verified)).token,"test-token");
   await assert.rejects(issuePinToken({...auth,getUser:async()=>({disabled:true})},db,req(),{},id,verified),{status:401});
   db.rows.get(credentialPath).kind="activation";

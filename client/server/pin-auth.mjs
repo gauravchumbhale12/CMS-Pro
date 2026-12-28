@@ -1,3 +1,4 @@
+import {directSessionAllowed} from "../src/firebase/directLogin.js";
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -29,6 +30,7 @@ export async function makeCredential(pin,role,uid){
   return {record:{uid,version:randomUUID(),salt,hash:await pinHash(pin,salt,""),kind:"direct",failures:0,lockedUntil:0}};
 }
 export function sessionAllowed(row,token){
+  if(row?.directUid)return directSessionAllowed(row,token.uid||token.sub,token.firebase?.sign_in_provider,token.auth_time);
   return !row?.pinVersion || (token.firebase?.sign_in_provider==="custom" && token.cmsPinVersion===row.pinVersion) ||
     (row.role==="Super Admin" && row.pinRecovery===true && token.firebase?.sign_in_provider==="password");
 }
@@ -71,7 +73,7 @@ export async function issuePinToken(auth,db,req,res,id,verified){
   const [link,user,profile]=await Promise.all([db.doc("authusers/"+verified.uid).get(),auth.getUser(verified.uid),db.doc("admins/"+id).get()]);
   const row=profile.data();
   if(user.disabled||link.data()?.adminId!==id||!active(row)||row.pinVersion!==verified.version)throw denied();
-  const token=await auth.createCustomToken(verified.uid,{cmsPinVersion:verified.version});
+  const token=await auth.createCustomToken(verified.uid,{cmsPinVersion:verified.version,cmsAdminId:id});
   if(verified.device)writeDeviceCookie(req,res,id,verified.device);
   return {token};
 }

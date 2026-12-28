@@ -31,7 +31,7 @@ export default function AdminDialog({admin,save,close}){
    const live=admin && admins.find(a=>a.id===admin.id);
    if(admin && (!live || live.role!==admin.role || JSON.stringify(live.permissions)!==JSON.stringify(admin.permissions)))return setError("Access changed. Reopen this account.");
    const pin=String(f.get("password")||"");
-   if(!ownSuper&&(!admin||!admin.pinVersion||role!==admin.role||pin)&&!(role==="Super Admin"?/^\d{6}$/:/^\d{4}$/).test(pin))return setError(role==="Super Admin"?"Enter a 6-digit PIN.":"Enter a 4-digit PIN.");
+   if(!ownSuper&&(!admin||pin)&&!/^\d{6}$/.test(pin))return setError("Enter a 6-digit password.");
    setBusy(true);
    try{
     await save({id:live?.id,name,email,password:String(f.get("password")||""),role,status:locked?"Active":f.get("status"),permissions:locked?live.permissions||{}:fixedNavigation(p)});
@@ -45,10 +45,10 @@ export default function AdminDialog({admin,save,close}){
  <button type="button" className="cn-close" aria-label="Close" disabled={busy} onClick={close}>×</button></header>
  <fieldset disabled={busy}>
  <label>Full name<input autoComplete="off" required data-admin-field="name" defaultValue={admin?.name} placeholder="Full name"/></label>
- <label>Login ID<input autoComplete="off" required data-admin-field="email" defaultValue={admin?.loginId||admin?.email} placeholder="e.g. santosh"/></label>
- {!ownSuper&&<label className="cn-wide">PIN<input name="password" type="password" inputMode="numeric" autoComplete="new-password" minLength={role==="Super Admin"?6:4} maxLength={role==="Super Admin"?6:4} pattern={role==="Super Admin"?"[0-9]{6}":"[0-9]{4}"} required={!admin||!admin.pinVersion||role!==admin.role} placeholder={admin?.pinVersion?"Reset PIN (optional)":role==="Super Admin"?"6 digits":"4 digits"}/></label>}
- {ownSuper&&<p className="cn-wide">To set or change your own PIN, use Settings → Security.</p>}
- {!ownSuper&&<p className="cn-wide">The admin can sign in with this Login ID and PIN. Resetting the PIN unlocks the account and invalidates previous sessions.</p>}
+ <label>Login ID<input autoComplete="off" required data-admin-field="email" readOnly={!!admin?.directUid} defaultValue={admin?.loginId||admin?.email} placeholder="e.g. santosh"/></label>
+ {!ownSuper&&<label className="cn-wide">Password<input name="password" type="password" inputMode="numeric" autoComplete="new-password" minLength={6} maxLength={6} pattern="[0-9]{6}" required={!admin} placeholder={admin?"Set new 6-digit password (optional)":"6 digits"}/></label>}
+ {ownSuper&&<p className="cn-wide">To set or change your own password, use Settings → Security.</p>}
+ {!ownSuper&&admin&&!admin.directUid&&<p className="cn-wide">Set a new 6-digit password to move this account to direct login. Leaving it empty preserves the existing login.</p>}
  <label>Role<select value={role} disabled={locked} onChange={e=>setRole(e.target.value)}><option>Admin</option><option>Manager</option><option>Super Admin</option></select></label>
  <label>Status<select name="status" disabled={locked} defaultValue={locked?"Active":admin?.status||"Active"}><option>Active</option><option>Inactive</option></select></label>
  {role==="Super Admin"?<p className="cn-wide">Full access to all pages and actions.</p>:<AccessPanel value={p} change={setP}/>}
